@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rainy Forest · three.js WebGPU</title>
+  <meta name="claude:search" content="A real-time 3D rainy forest built with three.js WebGPU and TSL shaders: procedural trees swaying in gusting wind, GPU-simulated rain with splashes, wet sand with reflective puddles, moss, grass, ferns and Blender-made rocks. Drag to orbit, and use the panel to change rain, wind, fog and lightning; optional synthesized rain and thunder audio. Similar to a nature tech demo or real-time environment showcase." />
+  <style>
+    html, body { margin: 0; height: 100%; background: #1d2126; overflow: hidden; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #e8ecef; }
+    #app canvas { display: block; }
+    #loader { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #3a434c 0%, #15191d 70%); transition: opacity 1.2s ease; z-index: 10; }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    #loader .box { width: min(420px, 80vw); text-align: center; }
+    #loader h1 { font-weight: 300; letter-spacing: 0.35em; font-size: 15px; text-transform: uppercase; margin: 0 0 22px; color: #c5ced6; }
+    #loader .track { height: 2px; background: #ffffff1a; overflow: hidden; border-radius: 2px; }
+    #bar { height: 100%; width: 0; background: linear-gradient(90deg, #8fb3c9, #d8e6ef); transition: width 0.4s ease; }
+    #status { margin-top: 14px; font-size: 12px; color: #9aa6b0; letter-spacing: 0.04em; min-height: 1.2em; }
+    #loader.error #status { color: #ff9c8a; }
+    .hud { position: fixed; left: 18px; bottom: 16px; font-size: 11.5px; line-height: 1.6; color: #e8ecefcc; text-shadow: 0 1px 3px #000a; pointer-events: none; z-index: 5; }
+    .hud b { font-weight: 600; letter-spacing: 0.08em; color: #fff; }
+    .hud .dim { color: #c8d0d7aa; }
+    #sound { position: fixed; right: 18px; bottom: 16px; z-index: 5; background: #0006; color: #e8ecef; border: 1px solid #ffffff2a; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 12px; cursor: pointer; backdrop-filter: blur(6px); }
+    #sound:hover { background: #0009; }
+    .lil-gui.root { --background-color: #14181ccc; --title-background-color: #0d1013; --widget-color: #2b3238; --focus-color: #3b444c; --number-color: #9fc6db; --font-size: 11.5px; backdrop-filter: blur(8px); }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="loader"><div class="box">
+    <h1>Rainy Forest</h1>
+    <div class="track"><div id="bar"></div></div>
+    <div id="status">starting…</div>
+  </div></div>
+  <div class="hud">
+    <b>RAINY FOREST</b> · <span id="backend">…</span> · <span id="fps"></span><br />
+    <span class="dim" id="stats"></span><br />
+    <span class="dim">drag to orbit · scroll to zoom · right-drag to pan</span>
+  </div>
+  <button id="sound">🔈 enable sound</button>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

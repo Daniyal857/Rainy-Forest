@@ -1,0 +1,132 @@
+import * as THREE from 'three/webgpu';
+import {
+  Fn, float, vec2, vec3, vec4, positionWorldDirection, mix, smoothstep, mx_fractal_noise_float, uniform,
+  fog, positionView, positionWorld, exp, max, color,
+} from 'three/tsl';
+import { wind } from './wind.js';
+import { weather } from './weather.js';
+
+const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+// Overcast lighting: the sky dome IS the light source. These HDR radiances are
+// shared by the visible sky, the IBL environment and the fog in-scattering.
+const SKY_TOP = lin(0.66, 0.70, 0.75).multiplyScalar(0.8);
+const SKY_HOR = lin(0.82, 0.84, 0.86).multiplyScalar(0.95);
+export const atmosphere = {
+  fogDensity: uniform(0.012),
+  fogColor: uniform(lin(0.27, 0.30, 0.33)),
+  heightFalloff: uniform(0.12),
+  skyTop: uniform(SKY_TOP.clone()),
+  skyHorizon: uniform(SKY_HOR.clone()),
+};
+
+export function setupSky(scene) {
+  // ---- background: overcast cloud deck, scrolling with the wind, lit by lightning
+  scene.backgroundNode = Fn(() => {
+    const dir = positionWorldDirection;
+    const up = dir.y.max(0.0);
+    const base = mix(atmosphere.skyHorizon, atmosphere.skyTop, smoothstep(0.0, 0.6, up));
+    const plane = dir.xz.div(dir.y.max(0.04)).mul(0.6);
+    const drift = vec2(wind.direction.x, wind.direction.y).mul(weather.time.mul(0.018).mul(wind.strength.add(0.3)));
+    const c1 = mx_fractal_noise_float(vec3(plane.add(drift), weather.time.mul(0.01)), 5, 2.0, 0.5).mul(0.5).add(0.5);
+    const c2 = mx_fractal_noise_float(vec3(plane.mul(2.7).add(drift.mul(1.6)), 7.3), 3, 2.0, 0.5).mul(0.5).add(0.5);
+    const cloud = smoothstep(0.35, 0.85, c1.mul(0.75).add(c2.mul(0.35)));
+    let col = mix(base, base.mul(vec3(0.62, 0.65, 0.7)), cloud.mul(smoothstep(0.0, 0.3, up)));
+    // lightning lights up the cloud bases from inside
+    col = col.add(vec3(0.75, 0.8, 1.0).mul(weather.flash).mul(cloud.mul(3.0).add(1.0)));
+    // fade to fog color at the horizon so the forest edge melts into mist
+    col = mix(atmosphere.fogColor.mul(float(1).add(weather.flash.mul(2))), col, smoothstep(-0.02, 0.18, dir.y));
+    return col;
+  })();
+
+  // ---- exponential height fog
+  const dist = positionView.z.negate();
+  const hf = exp(positionWorld.y.sub(1.0).max(0).mul(atmosphere.heightFalloff).negate());
+  const factor = float(1).sub(exp(dist.mul(atmosphere.fogDensity).mul(hf).negate())).clamp(0, 0.97);
+  scene.fogNode = fog(atmosphere.fogColor.mul(float(1).add(weather.flash.mul(2.5))), factor);
+
+  // ---- environment (image-based lighting): equirect gradient sky over a dark forest ring
+  const W = 256, H = 128;
+  const data = new Float32Array(W * H * 4);
+  const top = SKY_TOP.clone().multiplyScalar(2.6), hor = SKY_HOR.clone().multiplyScalar(2.4);
+  const ground = lin(0.03, 0.028, 0.022), trees = lin(0.045, 0.055, 0.045);
+  const c = new THREE.Color();
+  for (let y = 0; y < H; y++) {
+    const v = (y + 0.5) / H;        // DataTexture rows start at the bottom: v = 1 is straight up
+    const el = (v - 0.5) * Math.PI; // elevation
+    for (let x = 0; x < W; x++) {
+      if (el > 0) {
+        // seen from the forest floor, canopies hide the sky up to ~25-40 degrees
+        const u = x / W * Math.PI * 2;
+        const treeLine = 0.5 + 0.12 * Math.sin(u * 3 + 1) + 0.08 * Math.sin(u * 11) + 0.05 * Math.sin(u * 29 + 2);
+        c.copy(hor).lerp(top, Math.min(1, el / 0.9));
+        if (el < treeLine) c.copy(trees).lerp(hor, 0.12 * (el / treeLine) ** 3);
+      } else c.copy(ground);
+      const i = (y * W + x) * 4;
+      data[i] = c.r; data[i + 1] = c.g; data[i + 2] = c.b; data[i + 3] = 1;
+    }
+  }
+  const env = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType);
+  env.mapping = THREE.EquirectangularReflectionMapping;
+  env.colorSpace = THREE.LinearSRGBColorSpace;
+  env.magFilter = THREE.LinearFilter;
+  env.needsUpdate = true;
+  scene.environment = env;
+  scene.environmentIntensity = 0.9;
+
+  // ---- lights
+  const hemi = new THREE.HemisphereLight(0x9fb0c0, 0x2b2a1c, 0.12);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xe6e4dc, 1.5);
+  sun.position.set(-30, 50, -18);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera;
+  sc.left = -42; sc.right = 42; sc.top = 42; sc.bottom = -42; sc.near = 1; sc.far = 160;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.04;
+  sun.shadow.radius = 4;
+  scene.add(sun, sun.target);
+
+  return { sun, hemi, env };
+}
+
+// ---- lightning scheduler: double/triple flicker strikes at random intervals
+export class Lightning {
+  constructor(lights, onStrike) {
+    this.lights = lights;
+    this.onStrike = onStrike;
+    this.enabled = true;
+    this.next = 6 + Math.random() * 8;
+    this.pulses = [];
+    this.baseSun = lights.sun.intensity;
+    this.baseHemi = lights.hemi.intensity;
+    this.sunColor = lights.sun.color.clone();
+  }
+  strike(now) {
+    const n = 2 + Math.floor(Math.random() * 3);
+    let t = now;
+    for (let i = 0; i < n; i++) {
+      this.pulses.push({ t, peak: 0.5 + Math.random() * 0.6, len: 0.06 + Math.random() * 0.12 });
+      t += 0.07 + Math.random() * 0.18;
+    }
+    const distance = 0.4 + Math.random() * 0.6;   // 0 near .. 1 far
+    this.onStrike?.(distance);
+  }
+  update(now) {
+    if (this.enabled && now > this.next) {
+      this.strike(now);
+      this.next = now + 9 + Math.random() * 18;
+    }
+    let f = 0;
+    this.pulses = this.pulses.filter((p) => now < p.t + p.len + 0.4);
+    for (const p of this.pulses) {
+      const dt = now - p.t;
+      if (dt < 0) continue;
+      f = Math.max(f, dt < p.len ? p.peak : p.peak * Math.exp(-(dt - p.len) * 18));
+    }
+    weather.flash.value = f;
+    this.lights.sun.intensity = this.baseSun + f * 9;
+    this.lights.hemi.intensity = this.baseHemi + f * 3.5;
+    this.lights.sun.color.copy(this.sunColor).lerp(new THREE.Color(0xe4ecff), Math.min(1, f * 2));
+  }
+}

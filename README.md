@@ -44,3 +44,22 @@ python -m venv .venv && .venv/bin/pip install bpy numpy pillow
 
 Credits: the tree generator, bark and leaf textures come from ez-tree by Dan
 Greenheck (MIT). Everything else is procedural and made for this project.
+
+## Deployment (Vercel)
+
+| Purpose | URL |
+| --- | --- |
+| Production (`main`) | https://rainy-forest.vercel.app |
+| Experiment preview (`experiment/rainy-forest`) | https://rainy-forest-preview.vercel.app |
+
+GitHub holds the code and assets, and Vercel hosts the live builds. After you
+connect this repo in Vercel (Project → Settings → Git), every push to a branch
+gets its own preview URL and every push to `main` updates production. To deploy
+manually from a checkout instead:
+
+```bash
+npx vercel deploy          # preview
+npx vercel deploy --prod   # production
+```
+
+`vercel.json` pins the Vite build (`npm run build` → `dist/`) and long-lived caching for textures.

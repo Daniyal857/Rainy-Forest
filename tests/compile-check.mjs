@@ -28,8 +28,7 @@ const ALL = {
 // run; if one starts passing the run fails so the entry gets removed.
 // STRICT=1 treats them as normal failures.
 const XFAIL = {
-  'webgpu-nopost': '7.6: material mrtNode without a renderer MRT → empty fragment output, whole frame black',
-  'webgl-nopost': '7.6: material mrtNode without a renderer MRT → terrain/rock draws dropped',
+  // none: 7.6 (?nopost mrtNode) was fixed in c0448a5
 };
 const strict = process.env.STRICT === '1';
 const modes = (process.env.MODES || Object.keys(ALL).join(',')).split(',').map((s) => s.trim()).filter(Boolean);

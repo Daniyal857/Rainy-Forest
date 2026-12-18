@@ -15,7 +15,7 @@ each item. Ranked by severity. **No rendering code was changed in this PR.**
 
 ## 🔴 High
 
-### H1. `?nopost` loses the terrain and rocks on WebGL, and the whole frame on WebGPU (roadmap 7.6: confirmed)
+### H1. `?nopost` loses the terrain and rocks on WebGL, and the whole frame on WebGPU (roadmap 7.6: confirmed, ✅ fixed in c0448a5, verified by `test:compile` on both backends)
 - **Repro (WebGL):**
   ```
   node tools/shot.mjs "http://localhost:5173/?webgl&nogui&q=low&nopost&cam=2.2,1.15,6.5,3.6,0.2,-2" out.png
@@ -102,6 +102,6 @@ After a device loss the loop keeps going: the HUD shows "60 fps" over a black ca
 
 | Command | What it checks | Runtime (SwiftShader, 4 vCPU) |
 |---|---|---|
-| `npm run test:compile` | WebGPU + WebGL 2, with and without post: WGSL / GLSL / TSL errors, WebGPU validation errors, GL errors, page errors, wrong backend, loader failure, and a **flat-frame** check (catches silent pipeline failures like H1 on WebGPU). The nopost modes are listed as known failures (H1) until they're fixed. | ~6 min (4 modes) |
+| `npm run test:compile` | WebGPU + WebGL 2, with and without post: WGSL / GLSL / TSL errors, WebGPU validation errors, GL errors, page errors, wrong backend, loader failure, and a **flat-frame** check (catches silent pipeline failures like H1 on WebGPU). | ~6 min (4 modes) |
 | `npm run test:visual` | 5 fixed cameras on WebGL, frozen clock and seeded RNG, RMSE + pixelmatch against `docs/baseline/*.jpg`. `-- --update` re-baselines. | ~1 min per camera |
 | `npm run test:perf` | Per-preset draw calls, triangles, compute, `renderer.info.memory`, load time, network bytes. Feeds `docs/PERF.md`. | ~1–2 min per preset |

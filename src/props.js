@@ -9,13 +9,28 @@ import { wind, gust, flutter } from './wind.js';
 import { weather, wetSurface } from './weather.js';
 import { heightAt, streamDist, splatAt } from './terrain.js';
 import { mulberry32 } from './noise.js';
+import { loadTexture } from './textures.js';
 
-const tl = new THREE.TextureLoader();
-const tex = (u, srgb) => {
-  const t = tl.load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-};
+const tex = loadTexture;
+
+// low-poly pebble: a jittered icosphere (80 tris) instead of the 576-tri
+// boulder mesh, which put ~1.5 M micro-triangles on screen (QA perf report)
+function pebbleGeometry(seed) {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const rnd = mulberry32(seed);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  const off = new Map();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const k = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;   // keep shared corners welded
+    if (!off.has(k)) off.set(k, 0.82 + rnd() * 0.3);
+    v.multiplyScalar(off.get(k));
+    v.y *= 0.62;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 // ------------------------------------------------------------------ materials
 function mossyOverlay(albedo, rough, amount) {
@@ -158,7 +173,8 @@ export async function createProps({ trees, bark }) {
     const s = 0.03 + rand() * rand() * 0.16;
     pebbleItems[Math.floor(rand() * 6)].push({ x, y: heightAt(x, z) - s * 0.25, z, s, sy: s * 0.7, ry: rand() * 6.28, rx: rand(), rz: rand() });
   }
-  pebbleItems.forEach((items, v) => group.add(instanced(geos[`rock_${v}`], rockMat, items, { castShadow: false })));
+  const pebbleGeos = [11, 23, 37].map(pebbleGeometry);
+  pebbleItems.forEach((items, v) => group.add(instanced(pebbleGeos[v % 3], rockMat, items, { castShadow: false })));
 
   // ---- fallen log across the stream bank & a stump
   const wood = woodMaterial(bark);

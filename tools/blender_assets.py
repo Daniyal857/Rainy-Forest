@@ -544,7 +544,9 @@ preview_render(objs, imgs)
 
 # export geometry-only GLB (materials are authored in TSL at runtime)
 select_only(*objs)
-kw = dict(filepath=os.path.join(OUT, "forest_kit.glb"), export_format="GLB", use_selection=True,
+# the .glb is the source asset (kept out of public/, so it isn't deployed);
+# run tools/glb2json.mjs to refresh the served public/models/forest_kit.json
+kw = dict(filepath=os.path.join(os.path.dirname(__file__), "forest_kit.glb"), export_format="GLB", use_selection=True,
           export_apply=True, export_materials="NONE", export_yup=True)
 try:
     bpy.ops.export_scene.gltf(**kw, export_vertex_color="ACTIVE")

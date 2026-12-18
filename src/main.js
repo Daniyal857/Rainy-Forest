@@ -14,6 +14,13 @@ import { Ambience } from './audio.js';
 import { simplex2 } from './noise.js';
 
 const $status = document.getElementById('status');
+const FREEZE = new URLSearchParams(location.search).has('freeze');
+
+// material mrtNodes write extra targets (SSR inputs) that only exist in the
+// post pipeline; rendering them straight to the canvas drops those meshes
+function stripMrt(scene) {
+  scene.traverse((o) => { if (o.material?.mrtNode) { o.material.mrtNode = null; o.material.needsUpdate = true; } });
+}
 const $bar = document.getElementById('bar');
 let step = 0;
 const TOTAL = 9;
@@ -98,6 +105,12 @@ async function init() {
 
   await progress('compiling shaders…');
   rain.captureCollision();
+  // build every render/compute pipeline now, behind the loader, instead of
+  // stuttering through ~175 lazy pipeline builds in the first visible frames
+  const renderFrame = () => (params.has('nopost') ? renderer.render(scene, camera) : post.pipeline.render());
+  if (params.has('nopost')) stripMrt(scene);
+  for (let i = 0; i < 2; i++) { rain.update(1 / 60, i / 60, controls.target); renderFrame(); await new Promise((r) => setTimeout(r, 0)); }
+  await renderer.backend.device?.queue.onSubmittedWorkDone();
   await progress('done');
 
   // ---------------------------------------------------------------- GUI
@@ -149,7 +162,7 @@ async function init() {
   document.getElementById('loader').classList.add('hidden');
 
   // ---------------------------------------------------------------- loop
-  let clockTime = 0, last = performance.now();
+  let clockTime = params.has('t') ? +params.get('t') : 0, last = performance.now();
   let fpsAcc = 0, fpsN = 0;
   const fpsEl = document.getElementById('fps');
   const center = new THREE.Vector3();
@@ -160,17 +173,15 @@ async function init() {
     renderer.setSize(innerWidth, innerHeight);
   });
 
-  // material mrtNodes write extra targets (SSR inputs) that only exist in the
-  // post pipeline; rendering them straight to the canvas drops those meshes
-  if (params.has('nopost')) scene.traverse((o) => { if (o.material?.mrtNode) { o.material.mrtNode = null; o.material.needsUpdate = true; } });
-
   renderer.setAnimationLoop(() => {
     const now = performance.now();
-    const realDt = Math.min(0.1, (now - last) / 1000);
+    // ?freeze: fixed 1/60 s steps, so frame N is identical on every run (tests)
+    const wallDt = Math.min(0.1, (now - last) / 1000);
+    const realDt = FREEZE ? 1 / 60 : wallDt;
     last = now;
     const dt = realDt * ui.timeScale;
     clockTime += dt;
-    fpsAcc += realDt; fpsN++;
+    fpsAcc += wallDt; fpsN++;
     if (fpsAcc > 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps`; fpsAcc = 0; fpsN = 0; }
 
     weather.rain.value = ui.rain;
@@ -201,7 +212,7 @@ async function init() {
     const g = Math.max(0, simplex2(clockTime * 0.25, 3.1) * 0.5 + 0.5);
     ambience.update(ui.rain, wind.strength.value, g * g * 1.4);
 
-    if (params.has('nopost')) renderer.render(scene, camera); else post.pipeline.render();
+    renderFrame();
   });
 
   window.__forest = { renderer, scene, camera, controls, ui, rain, post, lightning };

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { loadTexture } from './textures.js';
 import {
   Fn, float, vec2, vec3, vec4, uv, texture, positionLocal, modelWorldMatrix, modelWorldMatrixInverse,
   normalMap, mix, smoothstep, mx_noise_float, positionWorld, normalWorld, hash, sin, uniform, dot,
@@ -53,12 +54,7 @@ function windOffset(H, isLeaf, stiffness) {
 }
 
 // ------------------------------------------------------------------ materials
-const mossSet = (() => {
-  const l = new THREE.TextureLoader();
-  const a = l.load('textures/moss_albedo.jpg'); a.colorSpace = THREE.SRGBColorSpace;
-  a.wrapS = a.wrapT = THREE.RepeatWrapping;
-  return { albedo: a };
-})();
+const mossSet = { albedo: loadTexture('textures/moss_albedo.jpg', true) };
 
 function barkMaterial(src, H, bush) {
   const m = new THREE.MeshStandardNodeMaterial();

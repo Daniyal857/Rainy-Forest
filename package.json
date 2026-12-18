@@ -10,7 +10,8 @@
     "test:compile": "node tests/compile-check.mjs",
     "test:visual": "node tests/visual.mjs",
     "test:perf": "node tests/perf.mjs",
-    "test": "npm run test:compile && npm run test:visual"
+    "test": "npm run test:compile && npm run test:visual",
+    "preview:check": "NODE_USE_ENV_PROXY=1 node tools/preview.mjs"
   },
   "keywords": [],
   "author": "",

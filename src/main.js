@@ -109,7 +109,14 @@ async function init() {
   // stuttering through ~175 lazy pipeline builds in the first visible frames
   const renderFrame = () => (params.has('nopost') ? renderer.render(scene, camera) : post.pipeline.render());
   if (params.has('nopost')) stripMrt(scene);
-  for (let i = 0; i < 2; i++) { rain.update(1 / 60, i / 60, controls.target); renderFrame(); await new Promise((r) => setTimeout(r, 0)); }
+  // warm up from 4 yaw angles so objects outside the start view get pipelines too
+  const camStart = camera.position.clone(), tgt = controls.target;
+  for (let i = 0; i < 4; i++) {
+    camera.position.copy(camStart).sub(tgt).applyAxisAngle(new THREE.Vector3(0, 1, 0), i * Math.PI / 2).add(tgt);
+    camera.lookAt(tgt);
+    rain.update(1 / 60, i / 60, tgt); renderFrame(); await new Promise((r) => setTimeout(r, 0));
+  }
+  camera.position.copy(camStart); camera.lookAt(tgt); controls.update();
   await renderer.backend.device?.queue.onSubmittedWorkDone();
   await progress('done');
 

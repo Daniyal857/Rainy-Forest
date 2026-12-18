@@ -5,6 +5,11 @@ import {
 } from 'three/tsl';
 import { wind } from './wind.js';
 import { weather } from './weather.js';
+import { mulberry32 } from './noise.js';
+
+// ?freeze runs must be reproducible: seeded strikes instead of Math.random
+const P = new URLSearchParams(location.search);
+const rnd = P.has('freeze') ? mulberry32(+(P.get('seed') ?? 1)) : Math.random;
 
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 // Overcast lighting: the sky dome IS the light source. These HDR radiances are
@@ -96,26 +101,26 @@ export class Lightning {
     this.lights = lights;
     this.onStrike = onStrike;
     this.enabled = true;
-    this.next = 6 + Math.random() * 8;
+    this.next = 6 + rnd() * 8;
     this.pulses = [];
     this.baseSun = lights.sun.intensity;
     this.baseHemi = lights.hemi.intensity;
     this.sunColor = lights.sun.color.clone();
   }
   strike(now) {
-    const n = 2 + Math.floor(Math.random() * 3);
+    const n = 2 + Math.floor(rnd() * 3);
     let t = now;
     for (let i = 0; i < n; i++) {
-      this.pulses.push({ t, peak: 0.5 + Math.random() * 0.6, len: 0.06 + Math.random() * 0.12 });
-      t += 0.07 + Math.random() * 0.18;
+      this.pulses.push({ t, peak: 0.5 + rnd() * 0.6, len: 0.06 + rnd() * 0.12 });
+      t += 0.07 + rnd() * 0.18;
     }
-    const distance = 0.4 + Math.random() * 0.6;   // 0 near .. 1 far
+    const distance = 0.4 + rnd() * 0.6;   // 0 near .. 1 far
     this.onStrike?.(distance);
   }
   update(now) {
     if (this.enabled && now > this.next) {
       this.strike(now);
-      this.next = now + 9 + Math.random() * 18;
+      this.next = now + 9 + rnd() * 18;
     }
     let f = 0;
     this.pulses = this.pulses.filter((p) => now < p.t + p.len + 0.4);

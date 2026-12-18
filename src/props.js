@@ -5,6 +5,7 @@ import {
   varying, hash, instanceIndex, output,
 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { wind, gust, flutter } from './wind.js';
 import { weather, wetSurface } from './weather.js';
 import { heightAt, streamDist, splatAt } from './terrain.js';
@@ -28,8 +29,26 @@ function pebbleGeometry(seed) {
     v.y *= 0.62;
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  g.computeVertexNormals();
-  return g;
+  // weld into an indexed mesh so normals are smooth (non-indexed = faceted)
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  const w = mergeVertices(g);
+  w.computeVertexNormals();
+  return w;
+}
+
+// pebbles: per-instance tinted wet stone, no atlas/moss (the rock atlas read
+// as green flecks at pebble size, see QA review of PR #6)
+function pebbleMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial();
+  const h = hash(instanceIndex.add(17));
+  const h2 = hash(instanceIndex.add(911));
+  const base = mix(vec3(0.16, 0.14, 0.12), vec3(0.34, 0.31, 0.27), h).mul(mix(float(0.8), float(1.1), h2));
+  const speck = mx_noise_float(positionLocal.mul(9)).mul(0.08).add(1);
+  const wet = wetSurface(base.mul(speck), float(0.7), float(0.45), normalWorld.y.mul(0.4).add(0.6));
+  m.colorNode = wet.albedo;
+  m.roughnessNode = wet.roughness;
+  m.mrtNode = mrt({ output, metalrough: vec2(wet.film.mul(0.1), wet.roughness) });
+  return m;
 }
 
 // ------------------------------------------------------------------ materials
@@ -174,7 +193,8 @@ export async function createProps({ trees, bark }) {
     pebbleItems[Math.floor(rand() * 6)].push({ x, y: heightAt(x, z) - s * 0.25, z, s, sy: s * 0.7, ry: rand() * 6.28, rx: rand(), rz: rand() });
   }
   const pebbleGeos = [11, 23, 37].map(pebbleGeometry);
-  pebbleItems.forEach((items, v) => group.add(instanced(pebbleGeos[v % 3], rockMat, items, { castShadow: false })));
+  const pebbleMat = pebbleMaterial();
+  pebbleItems.forEach((items, v) => group.add(instanced(pebbleGeos[v % 3], pebbleMat, items, { castShadow: false })));
 
   // ---- fallen log across the stream bank & a stump
   const wood = woodMaterial(bark);

@@ -91,7 +91,7 @@ export function createPipeline(renderer, scene, camera) {
     c = c.max(0).div(0.18).pow(1.1).mul(0.18);
     const l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     const hiDesat = smoothstep(0.35, 0.8, l).mul(0.1);
-    c = mix(vec3(l), c, float(0.95).sub(hiDesat)).mul(vec3(0.97, 1.0, 1.03));
+    c = mix(vec3(l), c, float(1.0).sub(hiDesat)).mul(vec3(0.97, 1.0, 1.03));
     c = c.mul(mix(vec3(0.94, 1.0, 1.0), vec3(1), smoothstep(0.0, 0.08, l)));
     // vignette
     const v = length(screenUV.sub(0.5).mul(vec2(1.1, 1.0)));

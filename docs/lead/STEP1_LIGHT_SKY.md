@@ -14,11 +14,11 @@ Display brightness percentiles, p5 / p50 / p95 (target p5 ≤ 10):
 
 | cam | before | after |
 |---|---|---|
-| clearing | 11 / 35 / 79 | 7 / 19 / 74 |
-| puddles | 2 / 17 / 78 | 3 / 10 / 71 |
-| stream | 16 / 36 / 69 | 11 / 26 / 57 |
-| topdown | 7 / 19 / 44 | 6 / 16 / 31 |
-| upstream | 4 / 31 / 60 | 3 / 21 / 47 |
+| clearing | 11 / 35 / 79 | 8 / 21 / 76 |
+| puddles | 2 / 17 / 78 | 3 / 11 / 75 |
+| stream | 16 / 36 / 69 | 13 / 29 / 59 |
+| topdown | 7 / 19 / 44 | 7 / 17 / 33 |
+| upstream | 4 / 31 / 60 | 3 / 23 / 49 |
 
 ### clearing
 ![before](step1/clearing_before.jpg)
@@ -35,6 +35,9 @@ Display brightness percentiles, p5 / p50 / p95 (target p5 ≤ 10):
 ### puddles
 ![before](step1/puddles_before.jpg)
 ![after](step1/puddles_after.jpg)
+
+## Designer sign-off tweaks
+Far fog/tree wall lighter (fog 0.34,0.37,0.41), upper sky lighter (zenith 0.46,0.49,0.54; cloud bases ×0.55), cloud gaps capped at ×1.05 (no clipping), grade saturation 1.0, outer leaves get sky light back (emissive term, crown shell only).
 
 ## Checks
 - `test:compile`: 4/4 pass (WebGPU and WebGL, with and without post).

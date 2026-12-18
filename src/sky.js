@@ -15,14 +15,14 @@ const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColor
 // Overcast lighting: the sky dome IS the light source. These HDR radiances are
 // shared by the visible sky, the IBL environment and the fog in-scattering.
 // Step 1 (TARGET_D1_D10 §SKY): darker zenith so the sky has a gradient, not a flat white.
-const SKY_TOP = lin(0.40, 0.43, 0.48);
+const SKY_TOP = lin(0.46, 0.49, 0.54);
 const SKY_HOR = lin(0.66, 0.68, 0.70);
 // the IBL keeps the previous (brighter) dome; its level is set by environmentIntensity
 const IBL_TOP = lin(0.66, 0.70, 0.75).multiplyScalar(0.8);
 const IBL_HOR = lin(0.82, 0.84, 0.86).multiplyScalar(0.95);
 export const atmosphere = {
   fogDensity: uniform(0.012),
-  fogColor: uniform(lin(0.27, 0.30, 0.33)),
+  fogColor: uniform(lin(0.34, 0.37, 0.41)),
   heightFalloff: uniform(0.12),
   skyTop: uniform(SKY_TOP.clone()),
   skyHorizon: uniform(SKY_HOR.clone()),
@@ -43,8 +43,8 @@ export function setupSky(scene) {
     // contrastier deck: dark cloud bases, brighter gaps (cover ~80%)
     const n = c1.mul(0.75).add(c2.mul(0.35)).sub(0.55).mul(1.5).add(0.55);
     const cloud = smoothstep(0.42, 0.78, n.add(0.12));
-    const gaps = base.mul(1.12);
-    let col = mix(gaps, base.mul(vec3(0.45, 0.47, 0.5)), cloud.mul(smoothstep(0.0, 0.3, up)));
+    const gaps = base.mul(1.05);   // capped: max display <= 95
+    let col = mix(gaps, base.mul(vec3(0.55, 0.57, 0.6)), cloud.mul(smoothstep(0.0, 0.3, up)));
     // lightning lights up the cloud bases from inside
     col = col.add(vec3(0.75, 0.8, 1.0).mul(weather.flash).mul(cloud.mul(3.0).add(1.0)));
     // fade to fog color at the horizon so the forest edge melts into mist

@@ -8,7 +8,7 @@ The cams are 5 storyboard v2 shots (02, 03, 05, 07, 08) plus 2 free cams: "rim",
 out at the forest edge, `?cam=1,1.6,2,-40,7,-35`; and "aerial", the shot 13 end, `?cam=-8,32,38,0,0,0`.
 
 **References** are in ART_TARGETS, the RESEARCH_01 pillars (P1–P8) and refs. The Researcher is
-collecting photo references for the same gaps; the gap numbers below are the shared index.
+collecting photo references for the same gaps; the gap numbers below are the shared index (D1–D10 in [RESEARCH_03](../research/RESEARCH_03_gaps.md), PR #13).
 
 | 02 hero | 03 stream | 05 puddle |
 |---|---|---|
@@ -83,7 +83,7 @@ Gaps 1–3 are about 70% of the "far from perfect" feeling.
 - **Fix.**
   1. Crown AO: darken leaves by distance-to-crown-surface, which ez-tree gives through the spherical normal (2.8).
   2. Leaf translucency + wet sheen (2.8).
-  3. ez-tree settings: more leaves per branch (≈ 1.5–2×), smaller cards, and the leaf start fraction lowered so inner branches get leaves.
+  3. Denser-looking crowns at the **same triangle count**: cluster leaf cards (several leaves per card) instead of ×1.5–2 more cards, which the Researcher estimates at +0.35–0.7 M alpha-tested tris, ≈ +0.4–0.8 ms (RESEARCH_03). Lower the leaf start fraction so inner branches get leaves.
   4. Trunk moss and lichen: a world-up and base-height mask in the bark material, reusing the moss texture. Albedo per ART_TARGETS §4.
 - **Owner:** Lead (+ Blender for bark detail). **Done when:** in shot 08 the branches are mostly hidden, the crown underside is dark, and the trunk base is mossy.
 
@@ -120,7 +120,7 @@ Gaps 1–3 are about 70% of the "far from perfect" feeling.
 - **Target (P1; refs 1, 8, 9).** Rain reads as **bright streaks against dark backdrops** (trunks, crown undersides). Distant rain
   curtains should visibly hang in front of the rim, with splash mist at ground level (0–0.3 m) in heavy rain and drips falling off the crowns.
 - **Fix.**
-  1. Streak brightness by backdrop: in the rain material, raise emissive where scene depth or luminance behind it is dark (sample the scene colour).
+  1. Streak brightness by backdrop: the streaks render inside the scene pass, so they can't sample the scene colour. Instead, light them by **sky radiance along the view direction**, which is physically right (a drop refracts the sky). It gives bright-on-dark trunks and invisible-on-sky (RESEARCH_03).
   2. Veil intensity × 1.5 beyond 20 m, with a low-frequency curtain modulation (moving dark/light bands).
   3. Ground splash mist: a low height-fog band of 0.3 m that scales with rain (4.1).
   4. Canopy drips and splashes on props (4.3).

@@ -238,7 +238,7 @@ function grassMaterial() {
 
   // sky back-light translucency (RESEARCH_02 §3.3, option A, no sun term)
   const backUp = Nf.y.mul(-0.5).add(0.5).saturate();
-  const skyIrr = mix(atmosphere.skyHorizon, atmosphere.skyTop, 0.5).mul(0.9).mul(weather.flash.mul(2).add(1));
+  const skyIrr = atmosphere.skyIrradiance.mul(0.9).mul(weather.flash.mul(2).add(1));
   const Eback = mix(vec3(0.025, 0.024, 0.016), skyIrr, backUp);
   const viewT = NdotV.oneMinus().pow(1.5).mul(0.5).add(0.5);
   const trans = vec3(0.26, 0.36, 0.05).mul(Eback).mul(viewT).mul(0.9).mul(t.pow(0.7))

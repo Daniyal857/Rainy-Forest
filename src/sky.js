@@ -26,6 +26,8 @@ export const atmosphere = {
   heightFalloff: uniform(0.12),
   skyTop: uniform(SKY_TOP.clone()),
   skyHorizon: uniform(SKY_HOR.clone()),
+  // mean radiance the ground/grass sees from the (brighter) IBL dome, for fake back-light
+  skyIrradiance: uniform(IBL_TOP.clone().lerp(IBL_HOR, 0.5)),
 };
 
 export function setupSky(scene) {

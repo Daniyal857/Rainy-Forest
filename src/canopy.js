@@ -7,8 +7,10 @@ import { texture, positionWorld, vec2, float, mix } from 'three/tsl';
 import { WORLD } from './terrain.js';
 
 const N = 128;                                   // ~1.2 m per texel over the 150 m world
-const data = new Float32Array(N * N);
-const tex = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.FloatType);
+const cover = new Float32Array(N * N);
+// 8-bit: linear filtering works on every device (R32F is not filterable everywhere, QA #16)
+const data = new Uint8Array(N * N);
+const tex = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
 tex.magFilter = THREE.LinearFilter;
 tex.minFilter = THREE.LinearFilter;
 tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -19,7 +21,7 @@ export const canopy = { tex, strength: +(P.get('canopy') ?? 0.65) };
 
 /** Rasterise crowns as soft discs; call once after the forest is placed, before rendering. */
 export function setCanopy(placed) {
-  data.fill(0);
+  cover.fill(0);
   const cell = WORLD / N;
   for (const t of placed) {
     // a crown shades a wider area than its footprint: sky is hidden up to ~40-50 deg
@@ -34,10 +36,11 @@ export function setCanopy(placed) {
         if (d >= 1) continue;
         const c = k * (1 - d * d) ** 2;
         const idx = j * N + i;
-        data[idx] = 1 - (1 - data[idx]) * (1 - c);  // union of crowns
+        cover[idx] = 1 - (1 - cover[idx]) * (1 - c);  // union of crowns
       }
     }
   }
+  for (let i = 0; i < N * N; i++) data[i] = Math.round(cover[i] * 255);
   tex.needsUpdate = true;
 }
 

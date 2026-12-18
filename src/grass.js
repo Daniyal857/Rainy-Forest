@@ -20,7 +20,7 @@ import { mulberry32, simplex2, smoothstep as ss } from './noise.js';
 //  - linear ART_TARGETS colours, facing-masked specular + root AO in aoNode
 //    (the grey sky sheen fix), and a sky back-light translucency term.
 
-const TILE = 10, MARGIN = 0.6, NEAR_BAND = 15;
+const TILE = 10, MARGIN = 0.9, NEAR_IN = 14, NEAR_OUT = 16;   // band hysteresis (QA #11)
 
 // blade density vs distance; the same curve on the CPU (tile count) and GPU (fade)
 const densityJS = (d) => {
@@ -146,7 +146,9 @@ function buildTiles({ pos, par, clp, n }, geoNear, geoFar, material) {
     mesh.frustumCulled = true;
     mesh.receiveShadow = true;
     mesh.castShadow = false;
-    tiles.push({ mesh, near, far, n: ids.length, box });
+    const seeds = new Float32Array(ids.length);
+    for (let i = 0; i < ids.length; i++) seeds[i] = Pa[i * 4 + 3];
+    tiles.push({ mesh, near, far, n: ids.length, box, seeds, isNear: true });
   }
   return tiles;
 }
@@ -262,8 +264,14 @@ export function createGrass({ count = 160000, avoid = [] } = {}) {
     drawn = 0;
     for (const t of tiles) {
       const d = t.box.distanceToPoint(camPos);
-      const c = Math.ceil(t.n * densityJS(d));
-      const geo = d < NEAR_BAND ? t.near : t.far;
+      // draw every blade the shader fade can still show (seed < dens): seeds are sorted,
+      // so binary-search the cut. densityJS(nearest box distance) >= any blade's own density.
+      const dens = densityJS(d);
+      let lo = 0, hi = t.n;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (t.seeds[m] < dens) lo = m + 1; else hi = m; }
+      const c = lo;
+      t.isNear = t.isNear ? d < NEAR_OUT : d < NEAR_IN;
+      const geo = t.isNear ? t.near : t.far;
       if (t.mesh.geometry !== geo) t.mesh.geometry = geo;
       t.mesh.count = c;
       geo.instanceCount = c;

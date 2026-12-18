@@ -18,6 +18,6 @@
    - the live scene at `/`;
    - every doc under `docs/` (storyboards, QA reports, research, roadmap) at `/review.html#<path-under-docs>`, e.g. `/review.html#storyboard/STORYBOARD.md`.
 
-   Branch preview URL pattern: `https://rainy-forest-git-<branch-with-slashes-as-dashes>-daniyal-muhammad-khans-projects.vercel.app`. The Lead confirms it through the Vercel API and gives the owner the links.
+   Branch preview URLs are shortened and hashed for long branch names (e.g. `rainy-forest-git-feat-re-22cbd1-….vercel.app`), so don't guess them. Take the URL from the Vercel bot's comment on the PR, or the Lead looks it up through the Vercel API, and the Lead gives the owner the links.
 8. **Agents stand by** (start nothing new) after delivering, until the Lead assigns the next task.
 9. **The owner sees** a short status update at each milestone, plus the preview link to give feedback on.

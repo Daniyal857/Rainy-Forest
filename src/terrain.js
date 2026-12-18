@@ -6,6 +6,7 @@ import {
 } from 'three/tsl';
 import { fbm2, simplex2, smoothstep as ss } from './noise.js';
 import { weather, wetSurface } from './weather.js';
+import { loadTexture } from './textures.js';
 
 export const WORLD = 150;           // terrain size (m)
 const RES = 300;                     // grid cells per side (0.5 m)
@@ -46,14 +47,7 @@ export function splatAt(x, z, mossBoost = 0) {
 }
 
 // ------------------------------------------------------------------ textures
-const loader = new THREE.TextureLoader();
-function loadTex(url, srgb) {
-  const t = loader.load(url);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+const loadTex = loadTexture;
 export function loadSet(name) {
   return {
     albedo: loadTex(`textures/${name}_albedo.jpg`, true),
@@ -168,7 +162,9 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const M = sampleSet(sets.moss, uvW, 0.35);
   const F = sampleSet(sets.forest, uvW, 0.45); // ~2.2 m tile: 6-14 cm leaves
   // grass soil: forest floor texture re-tinted green-brown at a different scale
-  const G = sampleSet(sets.forest, uvW.add(vec2(13.7, 5.1)), 0.6, { hexScale: 1.3 });
+  // grass soil re-uses the forest-floor taps (same texture), only re-tinted:
+  // saves 9 texture fetches + 9 hashes per terrain pixel
+  const G = F;
   const gAlb = mix(G.albedo.mul(vec3(0.55, 0.62, 0.32)), vec3(0.09, 0.11, 0.04), 0.35);
 
   // height-based blending: higher texels win at the boundaries

@@ -5,17 +5,52 @@ import {
   varying, hash, instanceIndex, output,
 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { wind, gust, flutter } from './wind.js';
 import { weather, wetSurface } from './weather.js';
 import { heightAt, streamDist, splatAt } from './terrain.js';
 import { mulberry32 } from './noise.js';
+import { loadTexture } from './textures.js';
 
-const tl = new THREE.TextureLoader();
-const tex = (u, srgb) => {
-  const t = tl.load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-};
+const tex = loadTexture;
+
+// low-poly pebble: a jittered icosphere (80 tris) instead of the 576-tri
+// boulder mesh, which put ~1.5 M micro-triangles on screen (QA perf report)
+function pebbleGeometry(seed) {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const rnd = mulberry32(seed);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  const off = new Map();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const k = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;   // keep shared corners welded
+    if (!off.has(k)) off.set(k, 0.82 + rnd() * 0.3);
+    v.multiplyScalar(off.get(k));
+    v.y *= 0.62;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  // weld into an indexed mesh so normals are smooth (non-indexed = faceted)
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  const w = mergeVertices(g);
+  w.computeVertexNormals();
+  return w;
+}
+
+// pebbles: per-instance tinted wet stone, no atlas/moss (the rock atlas read
+// as green flecks at pebble size, see QA review of PR #6)
+function pebbleMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial();
+  const h = hash(instanceIndex.add(17));
+  const h2 = hash(instanceIndex.add(911));
+  // Designer ART target: dry ~(0.12, 0.11, 0.095) linear, wet ~(0.05, 0.047, 0.042)
+  const base = mix(vec3(0.09, 0.083, 0.072), vec3(0.15, 0.137, 0.118), h).mul(mix(float(0.85), float(1.1), h2));
+  const speck = mx_noise_float(positionLocal.mul(9)).mul(0.08).add(1);
+  const wet = wetSurface(base.mul(speck), float(0.7), float(0.9), normalWorld.y.mul(0.4).add(0.6));
+  m.colorNode = wet.albedo;
+  m.roughnessNode = wet.roughness;
+  m.mrtNode = mrt({ output, metalrough: vec2(wet.film.mul(0.1), wet.roughness) });
+  return m;
+}
 
 // ------------------------------------------------------------------ materials
 function mossyOverlay(albedo, rough, amount) {
@@ -158,7 +193,9 @@ export async function createProps({ trees, bark }) {
     const s = 0.03 + rand() * rand() * 0.16;
     pebbleItems[Math.floor(rand() * 6)].push({ x, y: heightAt(x, z) - s * 0.25, z, s, sy: s * 0.7, ry: rand() * 6.28, rx: rand(), rz: rand() });
   }
-  pebbleItems.forEach((items, v) => group.add(instanced(geos[`rock_${v}`], rockMat, items, { castShadow: false })));
+  const pebbleGeos = [11, 23, 37].map(pebbleGeometry);
+  const pebbleMat = pebbleMaterial();
+  pebbleItems.forEach((items, v) => group.add(instanced(pebbleGeos[v % 3], pebbleMat, items, { castShadow: false })));
 
   // ---- fallen log across the stream bank & a stump
   const wood = woodMaterial(bark);

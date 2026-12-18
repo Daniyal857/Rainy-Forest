@@ -51,7 +51,7 @@ destroyed on the first present and shader errors go unreported. Findings live in
 
 ## Asset pipeline (`tools/`)
 
-- `blender_assets.py` runs headless Blender 5.3 (`pip install bpy`). It sculpts 6 rocks as high-poly meshes (plane-cut facets, strata, fBm, chips) and bakes them in Cycles onto low-poly game meshes: a tangent normal map, procedural albedo with pointiness-driven cavity grime, and self-only AO into one 2048 atlas. It also models a fallen log, a stump with root flares and cut-end ring masks, 3 procedural ferns (fronds with pinnae and wind weights in the UVs) and 2 mushroom clusters, then exports `public/models/forest_kit.glb` and renders `docs/blender_kit_preview.png`.
+- `blender_assets.py` runs headless Blender 5.3 (`pip install bpy`). It sculpts 6 rocks as high-poly meshes (plane-cut facets, strata, fBm, chips) and bakes them in Cycles onto low-poly game meshes: a tangent normal map, procedural albedo with pointiness-driven cavity grime, and self-only AO into one 2048 atlas. It also models a fallen log, a stump with root flares and cut-end ring masks, 3 procedural ferns (fronds with pinnae and wind weights in the UVs) and 2 mushroom clusters, then exports `tools/forest_kit.glb` (converted to the served `public/models/forest_kit.json` with `tools/glb2json.mjs`) and renders `docs/blender_kit_preview.png`.
 - `make_textures.py` generates seamless PBR sets (albedo, normal, height/roughness/AO) from periodic value and Worley noise: rippled sand with pebbles and mineral specks, clumpy moss, and forest soil with leaf litter and twigs.
 
 ```bash

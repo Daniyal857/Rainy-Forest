@@ -1,83 +1,100 @@
-# Rainy Forest — Improvement Roadmap
+# Rainy Forest — Roadmap
 
-Owners: **Lead** (main build chat), **Designer** (storyboard, art direction, shot list),
-**QA** (code review, performance, visual regression, testing).
-Priority: **P0** = next PR, **P1** = soon, **P2** = nice to have.
-Status: ☐ open · ◐ in progress · ☑ done
+**Team:**
+- **Lead**: the main build chat. Builds, reviews, assigns, merges on the owner's OK.
+- **Designer**: storyboard, art targets, look reviews.
+- **QA**: tests, performance, code review.
+- **Researcher**: inspiration and technique research.
 
-## 0. Done in this round
-- ☑ Leaf-litter tiling: hex-tile stochastic sampling (random rotation + offset per hex cell, height-weighted blend, gradient-correct mips). Applied to all ground layers; sand keeps ±20° rotation so its wind ripples stay coherent.
-- ☑ Clear puddles: a saturated, cool submerged bed that you can see through, a mirror water surface with rain-ring normals, and the water normal fed to SSR for crisp reflections. This replaces the muddy brown tint.
+Working agreements are in [`docs/TEAM.md`](docs/TEAM.md).
 
-## 1. Performance (target: 60 fps on "high", 1080p, mid-range GPU)
-| # | Item | Pri | Owner |
-|---|------|-----|-------|
-| 1.1 | Add a GPU timing overlay (`renderer.info`, timestamp queries) per pass: scene, SSR, bloom, rain compute | P0 | QA |
-| 1.2 | Grass: distance-based LOD and density fade, frustum and distance culling in compute (indirect draw) | P0 | Lead |
-| 1.3 | Trees: merge static bark into a few draw calls; build impostors and billboard LOD for trees past ~40 m | P1 | Lead |
-| 1.4 | Terrain: the 4 layers × 3 hex taps × 3 textures make 36 fetches. Pack albedo and height in one texture and normal and rough in another (24 fetches), and skip layers with weight < 0.02 | P1 | Lead |
-| 1.5 | SSR: run only where metalness > 0 (stencil or early-out); try 0.4 resolution with a temporal accumulator | P1 | Lead |
-| 1.6 | Shadow map: cascaded or stable-fit; lower the size on "high" if the timing overlay shows it is the bottleneck | P2 | Lead |
-| 1.7 | Adaptive quality: drop preset or resolution scale when fps stays under target for 3 s | P1 | Lead |
+**Pipeline for new ideas:**
 
-## 2. Ground, water and wetness
-| # | Item | Pri | Owner |
-|---|------|-----|-------|
-| 2.1 | Puddle edges: a thin dark meniscus line plus a sharper but anti-aliased shoreline | P1 | Lead |
-| 2.2 | Puddle depth from the height map: deeper water is darker and more tinted, with refraction offset of the bed by the ripple normal | P1 | Lead |
-| 2.3 | Stream: real flowing water surface (flow map, foam at rocks, normal scrolling), not just wet sand | P0 | Lead |
-| 2.4 | Wetness accumulates over time: puddles fill and drain when rain is toggled | P2 | Lead |
-| 2.5 | Sand: footprints/drip pits, small debris decals (twigs, pine needles) | P2 | Designer → Lead |
-| 2.6 | Leaf-litter texture: higher-res Blender bake with 3–4 leaf species and twigs; height map tuned for the hex blend | P1 | Lead |
+```text
+Researcher ─▶ Lead decides ─▶ Designer storyboards ─▶ Lead reviews ─▶ Lead builds ─▶ QA tests ─▶ Vercel preview ─▶ owner feedback
+```
 
-## 3. Vegetation
-| # | Item | Pri | Owner |
-|---|------|-----|-------|
-| 3.1 | Grass: curved blades (more segments), per-blade bend and stiffness, clumping, colour variation and dead tips. It currently looks stiff | P0 | Lead |
-| 3.2 | Grass interaction: rain-drop impacts make blades bob (from the rain collision buffer) | P2 | Lead |
-| 3.3 | Trees: more species variety and seeds; ground-cover bushes; fallen branches | P1 | Designer → Lead |
-| 3.4 | Leaves: translucency (back-lit) plus wet sheen; drip particles from leaf tips | P1 | Lead |
-| 3.5 | Wind: hierarchical sway (trunk → branch → leaf) with a gust front visibly travelling across grass | P1 | Lead |
+Status: ☑ done · ◐ in progress · ☐ open. Priority: P0 now, P1 next, P2 later.
 
-## 4. Props and Blender assets
-| # | Item | Pri | Owner |
-|---|------|-----|-------|
-| 4.1 | Rocks: higher-poly low mesh (the current 576 faces read as faceted), 3 more variants, better moss-on-top masks | P0 | Lead |
-| 4.2 | Logs and stumps: bark detail, fungus shelves, cut-end rings with moisture | P1 | Lead |
-| 4.3 | Ferns: unrolling fiddleheads; a few more frond variants | P2 | Lead |
-| 4.4 | Asset pipeline: one `npm run assets` that runs Blender headless and regenerates `models/` and `textures/` | P1 | Lead / QA |
+---
 
-## 5. Atmosphere, lighting and post
-| # | Item | Pri | Owner |
-|---|------|-----|-------|
-| 5.1 | Volumetric-looking fog: height fog plus light shafts through canopy gaps | P1 | Lead |
-| 5.2 | Lightning: lights the clouds from inside, delayed thunder by distance, brief wet-surface flash | P2 | Lead |
-| 5.3 | Rain: splash particles on rocks and logs; drips under the canopy (less rain directly under trees) | P1 | Lead |
-| 5.4 | Camera lens: optional raindrops on lens and depth of field for "cinematic" mode | P2 | Designer → Lead |
-| 5.5 | Colour grade presets: "Overcast", "Dusk storm", "After rain (sun breaks)" | P1 | Designer |
+## ☑ Done
+- Rainy forest scene:
+  - WebGPU/TSL pipeline, ez-tree forest, compute rain, SSR, bloom;
+  - Blender rock/log/fern kit, Vercel deploys.
+- Hex-tiled ground textures (no tiling repetition), clear puddles with dark deep beds, real-world leaf scale (PR #2).
+- `?nopost` fix (PR #2, root-caused by QA).
+- Storyboard: 11 shots, 86 s, weather timeline, 3 grade presets, landing UI spec, art targets (PR #3, Designer).
+- QA harness (PR #4, QA):
+  - `npm run test:compile|test:visual|test:perf`;
+  - headless WebGPU capture;
+  - `docs/PERF.md`, `docs/QA_REPORT.md`.
 
-## 6. Experience and storyboard (Designer)
-| # | Item | Pri | Owner |
-|---|------|-----|-------|
-| 6.1 | Storyboard a 60–90 s cinematic flythrough (shot list, timings, camera paths) | P0 | Designer |
-| 6.2 | Camera rail system + `?tour` URL param to play the storyboard | P1 | Lead |
-| 6.3 | Weather timeline: drizzle → downpour → lightning → clearing | P1 | Designer → Lead |
-| 6.4 | Landing UI: title card, controls hint, audio-unmute prompt, quality picker | P1 | Designer |
-| 6.5 | Mobile: touch orbit, "low" auto-select, battery-friendly frame cap | P2 | Lead / QA |
+## M1 — Performance and foundations (◐ now)
+Goal: 60 fps on "high" at 1080p on a mid-range GPU. The owner measured 28 fps before PR #2.
 
-## 7. Quality, testing and CI (QA)
-| # | Item | Pri | Owner |
-|---|------|-----|-------|
-| 7.1 | Visual-regression suite: fixed cameras + seeds → screenshots diffed against `docs/baseline/` (Playwright, WebGL path in CI) | P0 | QA |
-| 7.2 | Shader compile check: boot WebGPU headless, fail on WGSL / TSL errors | P0 | QA |
-| 7.3 | GitHub Action: build + lint + regression on each PR; post screenshots to the PR | P1 | QA |
-| 7.4 | Deterministic mode (`?seed=&freeze`) so wind, rain and time are reproducible for tests | P0 | Lead |
-| 7.5 | Code review pass: dispose GPU resources, resize handling, memory on quality switch | P1 | QA |
-| 7.6 | Check `?nopost`: terrain and rocks looked missing in a headless WebGL run; confirm if real | P1 | QA |
-| 7.7 | Perf budget doc: draw calls, triangles, texture memory per preset; Lighthouse/bundle-size check | P1 | QA |
-| 7.8 | Browser matrix: Chrome/Edge WebGPU, Safari 26 WebGPU, Firefox WebGL fallback | P1 | QA |
+| # | Item | Pri | Owner | Status |
+|---|------|-----|-------|--------|
+| 1.0 | Quick wins (feat/quick-wins): low-poly pebbles (1.5 M → ~0.2 M tris), one upload per texture (moss was 4×), real shader pre-compile behind the loader, `?freeze` / `?t=` deterministic mode (7.4), `.glb` source out of `dist` | P0 | Lead | ◐ |
+| 1.1 | GPU timing overlay per pass: scene, shadow, SSR, bloom, rain compute | P0 | Lead | ☐ |
+| 1.2 | Grass: compute frustum + distance culling, indirect draw, density fade | P0 | Lead | ☐ |
+| 1.3 | Trees: merge static bark draws, impostor LOD beyond ~40 m (240 meshes today) | P1 | Lead | ☐ |
+| 1.4 | Terrain shader: branch-skip layers with weight < 0.02; pack textures (27 fetches → ~15) | P1 | Lead | ☐ |
+| 1.5 | Shadows: drop fern/grass casters, cascades or a smaller map on high (ultra map = 128 MB) | P1 | Lead | ☐ |
+| 1.6 | SSR at 0.4 res + temporal, only where metalness > 0 | P2 | Lead | ☐ |
+| 1.7 | Adaptive quality (drop preset/resolution when under target for 3 s) and a dispose path on quality switch | P1 | Lead | ☐ |
+| 1.8 | Bundle: move ez-tree's 4 MB base64 textures to files; KTX2/Basis textures | P1 | Lead | ☐ |
+| 1.9 | Device-loss handling (WebGPU `device.lost` → reload prompt) | P2 | Lead | ☐ |
+| 7.x | Fast CI test mode under 3 min, GitHub Action on PRs, perf re-measure on main, SSR on/off pixel check | P0 | QA | ☐ |
 
-## Proposed order of work
-1. **Next PR (P0):** 7.4 deterministic mode → 7.1/7.2 tests (QA) → 1.1 timing overlay → 1.2 grass LOD + 3.1 grass look → 4.1 rocks → 2.3 stream water.
-2. In parallel, the Designer delivers 6.1 (storyboard) and 5.5 (grade presets) to drive later art work.
-3. Then P1 items, chosen from QA's perf numbers.
+## M2 — Look pass from `docs/storyboard/ART_TARGETS.md`
+| # | Item | Pri | Owner | Status |
+|---|------|-----|-------|--------|
+| 2.1 | Grass: curved blades, clumps, droop, colour variation, facing-masked specular (fix grey look) | P0 | Lead | ☐ |
+| 2.2 | Stream water: flow map, tannin absorption, foam at rocks, rain rings | P0 | Lead | ☐ |
+| 2.3 | Puddles: confirm SSR on both backends; meniscus edge; depth tint and refraction | P1 | Lead + QA | ☐ |
+| 2.4 | Leaf litter: regenerate the texture with 5–12 cm leaves and twigs; wet litter colour | P1 | Lead | ☐ |
+| 2.5 | Wet moss: roughness floor 0.6, no plastic sheen | P1 | Lead | ☐ |
+| 2.6 | Far rim: dense tree line and darker ground past 35 m, extra distance fog | P1 | Lead | ☐ |
+| 2.7 | Rocks: more poly on hero rocks, 3 new variants, better moss masks (Blender) | P1 | Lead | ☐ |
+| 2.8 | Leaves: translucency, wet sheen, drips from tips; hierarchical wind (trunk → branch → leaf) | P1 | Lead | ☐ |
+| 2.9 | Look review of each M2 item against the storyboard cams (sign-off) | P0 | Designer | ☐ |
+
+## M3 — Cinematic experience
+| # | Item | Pri | Owner | Status |
+|---|------|-----|-------|--------|
+| 3.1 | `?tour`: camera rail playing the storyboard; controls off during the tour | P0 | Lead | ☐ |
+| 3.2 | Weather timeline (`sampleTimeline(t)`): drizzle → downpour → lightning → clearing | P0 | Lead | ☐ |
+| 3.3 | Grade presets: Overcast, Dusk storm, After rain (new post uniforms) | P1 | Lead | ☐ |
+| 3.4 | Landing UI: title card, controls hint, sound prompt, quality picker | P1 | Lead (spec: Designer) | ☐ |
+| 3.5 | Storyboard v2 with the Researcher's signature moments | P1 | Designer | ☐ |
+| 3.6 | Sound pass: positional drips, thunder timed to distance, stream audio | P2 | Lead | ☐ |
+
+## M4 — Atmosphere
+| # | Item | Pri | Owner | Status |
+|---|------|-----|-------|--------|
+| 4.1 | Height fog + light shafts through canopy gaps | P1 | Lead | ☐ |
+| 4.2 | Lightning lights the clouds from inside, wet-surface flash | P2 | Lead | ☐ |
+| 4.3 | Rain splashes on rocks and logs, less rain under the canopy, canopy drips | P1 | Lead | ☐ |
+| 4.4 | Lens raindrops + depth of field in tour mode | P2 | Lead | ☐ |
+
+## M5 — Ship quality
+| # | Item | Pri | Owner | Status |
+|---|------|-----|-------|--------|
+| 5.1 | Browser matrix: Chrome/Edge WebGPU, Safari 26, Firefox WebGL fallback | P1 | QA | ☐ |
+| 5.2 | Mobile: touch, auto "low", frame cap | P2 | Lead + QA | ☐ |
+| 5.3 | Lighthouse / load-time budget; loader progress bar | P2 | QA | ☐ |
+
+---
+
+## Designer assignments (in order)
+1. **Now:** look-review the quick-wins preview (pebbles, litter, puddles) from storyboard cams 03, 04 and 10. One-page verdict.
+2. **After Researcher round 1:** Storyboard v2. Fold in the approved signature moments and look pillars, re-shoot frames, mark each shot's dependencies on M2–M4 items (3.5).
+3. **During M2:** sign off each look item against `ART_TARGETS.md` with before/after frames (2.9).
+4. **Before 3.4:** a static HTML/CSS mock of the landing UI in `docs/mockups/` (no engine code).
+5. **During M3:** a review pass on the tour: timing, easing, grade per shot.
+
+## Researcher assignments
+1. **Round 1 (running):** visual inspiration + look pillars + signature moments; technique research for 2.1, 2.2, 2.3, 1.2, 1.3, 4.1, 4.3.
+2. **Round 2:** a deep dive on whichever technique the Lead picks first (likely grass or stream water); give implementation-ready notes.
+3. **Ongoing:** a short "what's new" scan of three.js / WebGPU releases and demos before each milestone.

@@ -103,7 +103,7 @@ function leafMaterial(src, H, bush) {
   // fake translucency: light leaking through backlit leaves
   // + sky light on the outer shell of the crown: Step 1 lowered the IBL to 0.6 for the
   // ground; outer leaves see open sky and should stay lit (Designer: 08 lit leaves 22-32)
-  const outerSky = vec3(0.5, 0.54, 0.58).mul(inner.pow(1.5)).mul(heightK.mul(0.5).add(0.5)).mul(0.22);
+  const outerSky = vec3(0.5, 0.54, 0.58).mul(inner.pow(1.5)).mul(heightK.mul(0.5).add(0.5)).mul(0.35);
   m.emissiveNode = albedo.mul(vec3(0.9, 1.0, 0.6).mul(0.08).mul(heightK.add(0.3)).add(outerSky));
   return m;
 }

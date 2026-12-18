@@ -22,7 +22,7 @@ const IBL_TOP = lin(0.66, 0.70, 0.75).multiplyScalar(0.8);
 const IBL_HOR = lin(0.82, 0.84, 0.86).multiplyScalar(0.95);
 export const atmosphere = {
   fogDensity: uniform(0.012),
-  fogColor: uniform(lin(0.34, 0.37, 0.41)),
+  fogColor: uniform(lin(0.374, 0.407, 0.451)),
   heightFalloff: uniform(0.12),
   skyTop: uniform(SKY_TOP.clone()),
   skyHorizon: uniform(SKY_HOR.clone()),

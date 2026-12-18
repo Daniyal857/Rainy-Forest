@@ -4,3 +4,4 @@ bake/
 .vercel/
 *.log
 .vercel
+test-results/

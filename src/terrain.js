@@ -165,7 +165,8 @@ export function createTerrain({ mossStamps = [] } = {}) {
   // grass soil re-uses the forest-floor taps (same texture), only re-tinted:
   // saves 9 texture fetches + 9 hashes per terrain pixel
   const G = F;
-  const gAlb = mix(G.albedo.mul(vec3(0.55, 0.62, 0.32)), vec3(0.09, 0.11, 0.04), 0.35);
+  // grass soil reads as dense low grass between clumps (mid-blade ART target)
+  const gAlb = mix(G.albedo.mul(vec3(0.5, 0.66, 0.3)), vec3(0.065, 0.11, 0.025), 0.55);
 
   // height-based blending: higher texels win at the boundaries
   const depth = float(0.18);

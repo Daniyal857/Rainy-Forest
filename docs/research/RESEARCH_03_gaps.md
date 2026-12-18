@@ -15,18 +15,18 @@ Earlier rounds: [RESEARCH_01](RESEARCH_01.md) (broad survey), [RESEARCH_02_grass
 
 ## Gap index: Designer D1–D10 ↔ research sections
 
-| Designer gap (GAP_REVIEW) | Research section(s) |
-|---|---|
-| **D1** Flat, sourceless light; no value structure | **G6** (GTAO), **G5** (LUT grade, tone mapper, IBL follows grade), canopy sky-occlusion (RESEARCH_01 §B.5 item 2) |
-| **D2** Thin "lollipop" forest on bare hills | RESEARCH_01 §B.6 (impostors), §G3c tile scatter reused for understory (below), G2a rain fog for the far layers |
-| **D3** Crowns read as cards | **G1** a–c (sky back-light + crown occlusion, cluster cards, anti-aliased edges) |
-| **D4** Stream has no water | RESEARCH_01 §B.3 (flow map, Beer–Lambert, foam) |
-| **D5** Stream bed reads as beach sand | **G3** (ripple normals, near parallax, clutter); the albedo and silt changes are art values (GAP_REVIEW §5) |
-| **D6** Puddles are dark stains, not mirrors | RESEARCH_01 §B.4 (SSR + local probe fallback). The Designer's "env with the tree-line silhouette" is the cheap version of the same idea |
-| **D7** Rain barely reads | **G4** (sky-lit streaks, length, splashes), **G2a** (rain fog, curtains, ground mist) |
-| **D8** Too clean, no debris | **G3c** (clutter on the grass tile system) |
-| **D9** Flat composition | No technique needed (placement) |
-| **D10** Flat white sky | **G7** + **G5c** |
+| Designer gap (GAP_REVIEW) | Hurts most (shots) | Research section(s) |
+|---|---|---|
+| **D1** Flat, sourceless light; no value structure | 08, 02 | **G6** (GTAO), **G5** (LUT grade, tone mapper, IBL follows grade), canopy sky-occlusion (RESEARCH_01 §B.5 item 2) |
+| **D2** Thin "lollipop" forest on bare hills | rim, 02, 13 aerial | RESEARCH_01 §B.6 (impostors), §G3c tile scatter reused for understory (below), G2a rain fog for the far layers |
+| **D3** Crowns read as cards | 08 | **G1** a–c (sky back-light + crown occlusion, cluster cards, anti-aliased edges) |
+| **D4** Stream has no water | 03, 04 (SM3) | RESEARCH_01 §B.3 (flow map, Beer–Lambert, foam) |
+| **D5** Stream bed reads as beach sand | 03 | **G3** (ripple normals, near parallax, clutter); the albedo and silt changes are art values (GAP_REVIEW §5) |
+| **D6** Puddles are dark stains, not mirrors | 05, 11 | RESEARCH_01 §B.4 (SSR + local probe fallback). The Designer's "env with the tree-line silhouette" is the cheap version of the same idea |
+| **D7** Rain barely reads | 08, 02 | **G4** (sky-lit streaks, length, splashes), **G2a** (rain fog, curtains, ground mist) |
+| **D8** Too clean, no debris | 03 | **G3c** (clutter on the grass tile system) |
+| **D9** Flat composition | 02, 03, 05, 07 | No technique needed (placement) |
+| **D10** Flat white sky | 02, 07 | **G7** + **G5c** |
 
 ## Agreed top 5: build order and ms budget
 
@@ -50,9 +50,9 @@ Links only; nothing was downloaded. The agency photos (USGS, NPS, USFWS) are pub
 
 | Gap | Where to look | What to take from it |
 |---|---|---|
-| **D1** overcast forest-floor values | [Wikimedia Commons: Category:Forest floors](https://commons.wikimedia.org/wiki/Category:Forest_floors); NPS Olympic NP, [temperate rain forests](https://home.nps.gov/olym/learn/nature/temperate-rain-forests.htm) and [mosses](https://www.nps.gov/olym/learn/nature/mosses.htm); USGS [moss-covered trees](https://www.usgs.gov/media/images/a-photo-moss-covered-trees) and [moss-covered logs](https://www.usgs.gov/media/images/a-photo-moss-covered-logs) (Hoh, Spruce Trail) | Sample the values under the canopy vs in open gaps. Expect the dark floor and trunk bases far below the GAP_REVIEW's "25–30% sRGB" today. Moss stays matte even when soaked (RESEARCH_01 pillar 4). |
-| **D2** dense forest edge from a clearing | [Commons: Category:Glades](https://commons.wikimedia.org/wiki/Category:Glades) (open areas inside woodland: the "clearing looking out" view); [Commons: Category:Forest boundaries](https://commons.wikimedia.org/wiki/Category:Forest_boundaries); [Commons: Category:Tree lines](https://commons.wikimedia.org/wiki/Category:Tree_lines) (mostly alpine, so use it for the silhouette layering only); Schönberger "Cloud Forest" (RESEARCH_01 ref 4) for the fog layers | Look for: a closed dark wall, saplings and shrubs filling the bottom 3 m, trunks visible only in the first rows, and no ground visible beyond. |
-| **D5** forest creek bed | USGS [Clear Creek streambed](https://www.usgs.gov/media/images/clear-creek-streambed) (rocks, leaves and fine sediment seen through the water); USGS [stream with leaves on the banks](https://www.usgs.gov/media/images/stream-leaves-banks) (Bunnell Brook, CT); USFWS [Woodland Stream portrait](https://www.fws.gov/media/woodland-stream-portrait); NASA [tannin-stained water](https://earthobservatory.nasa.gov/images/147517/stained-winyah-bay) (RESEARCH_01 ref 14) | A mixed, darker bed: silt, gravel bars and leaf drifts in the low spots. Banks are mossy and root-laced, not a clean sand edge. |
+| **D1** overcast forest-floor values | 08, 02 | [Wikimedia Commons: Category:Forest floors](https://commons.wikimedia.org/wiki/Category:Forest_floors); NPS Olympic NP, [temperate rain forests](https://home.nps.gov/olym/learn/nature/temperate-rain-forests.htm) and [mosses](https://www.nps.gov/olym/learn/nature/mosses.htm); USGS [moss-covered trees](https://www.usgs.gov/media/images/a-photo-moss-covered-trees) and [moss-covered logs](https://www.usgs.gov/media/images/a-photo-moss-covered-logs) (Hoh, Spruce Trail) | Sample the values under the canopy vs in open gaps. Expect the dark floor and trunk bases far below the GAP_REVIEW's "25–30% sRGB" today. Moss stays matte even when soaked (RESEARCH_01 pillar 4). |
+| **D2** dense forest edge from a clearing | rim, 02, 13 aerial | [Commons: Category:Glades](https://commons.wikimedia.org/wiki/Category:Glades) (open areas inside woodland: the "clearing looking out" view); [Commons: Category:Forest boundaries](https://commons.wikimedia.org/wiki/Category:Forest_boundaries); [Commons: Category:Tree lines](https://commons.wikimedia.org/wiki/Category:Tree_lines) (mostly alpine, so use it for the silhouette layering only); Schönberger "Cloud Forest" (RESEARCH_01 ref 4) for the fog layers | Look for: a closed dark wall, saplings and shrubs filling the bottom 3 m, trunks visible only in the first rows, and no ground visible beyond. |
+| **D5** forest creek bed | 03 | USGS [Clear Creek streambed](https://www.usgs.gov/media/images/clear-creek-streambed) (rocks, leaves and fine sediment seen through the water); USGS [stream with leaves on the banks](https://www.usgs.gov/media/images/stream-leaves-banks) (Bunnell Brook, CT); USFWS [Woodland Stream portrait](https://www.fws.gov/media/woodland-stream-portrait); NASA [tannin-stained water](https://earthobservatory.nasa.gov/images/147517/stained-winyah-bay) (RESEARCH_01 ref 14) | A mixed, darker bed: silt, gravel bars and leaf drifts in the low spots. Banks are mossy and root-laced, not a clean sand edge. |
 
 ---
 

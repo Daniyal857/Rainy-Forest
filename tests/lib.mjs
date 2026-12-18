@@ -103,6 +103,36 @@ export const WEBGPU_OFFSCREEN_SHIM = `(() => {
 })();`;
 
 /**
+ * Stops the app's animation loop after it has rendered frame `n` (counted by
+ * renderer.info.frame), so the canvas holds exactly that frame while the
+ * harness takes its screenshot or read-back. Pairs with the app's `?freeze`
+ * (fixed 1/60 s steps): frame N is then the same on every run. Once halted,
+ * every rAF callback is dropped and window.__qaHalted is set.
+ */
+export const haltAtFrame = (n) => `(() => {
+  const raf = self.requestAnimationFrame.bind(self);
+  const tick = (cb) => raf((ts) => {
+    const f = self.__forest;
+    // hold the loop until the harness says go (textures loaded), so the
+    // first counted frame never sees half-streamed textures
+    if (f && !self.__qaGo) { tick(cb); return; }
+    if (f && f.renderer.info.frame >= ${n}) { self.__qaHalted = f.renderer.info.frame; return; }
+    cb(ts);
+  });
+  self.requestAnimationFrame = tick;
+})();`;
+
+/** Waits until haltAtFrame() has stopped the loop; returns the halted frame number. */
+export async function waitHalted(page, timeout = 300000) {
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => { self.__qaGo = true; });
+  await page.waitForFunction(() => self.__qaHalted !== undefined, null, { timeout, polling: 250 });
+  // the loader fades out over 1.2 s; the canvas is static now, so just wait it out
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('loader')).opacity === '0', null, { timeout: 30000, polling: 200 });
+  return page.evaluate(() => self.__qaHalted);
+}
+
+/**
  * Opens the scene and waits for the loader to finish (or show an error).
  * @returns {{ page, logs: {type,text}[], loadMs: number, status: string, backend: string }}
  */

@@ -8,11 +8,57 @@ Earlier rounds: [RESEARCH_01](RESEARCH_01.md) (broad survey), [RESEARCH_02_grass
 - For each gap I list 2–4 techniques, ordered by **quality per millisecond**. Each has links, an estimated cost, and the r187 entry point.
 - **r187 claims** were checked in `node_modules/three` or in the r187 example sources on GitHub (`examples/<name>.html` at tag `r187`).
 - **"est." costs** are my estimates for a mid-range GPU at 1080p, not measurements. Confirm them with the timing overlay (ROADMAP 1.1).
-- **Gap list.** These are the Lead's five likely gaps, plus two candidates I'd add: **G6, grounding / ambient occlusion**, and **G7, sky**. I messaged the Designer to align, but their GAP_REVIEW hadn't reached me when I wrote this. If their ranking differs, the per-gap sections still stand; only the table order changes.
+- **Gap list.** These are the Lead's five likely gaps, plus two candidates I'd add: **G6, grounding / ambient occlusion**, and **G7, sky**.
+- **Reconciled** with the Designer's [GAP_REVIEW](../storyboard/GAP_REVIEW.md) (PR #14, gaps **D1–D10**, their numbering is the shared index). See the mapping and the agreed top 5 directly below. The per-gap sections G1–G7 keep their original letters, with the D-numbers they serve.
 
 ---
 
-## Summary: what to build first
+## Gap index: Designer D1–D10 ↔ research sections
+
+| Designer gap (GAP_REVIEW) | Research section(s) |
+|---|---|
+| **D1** Flat, sourceless light; no value structure | **G6** (GTAO), **G5** (LUT grade, tone mapper, IBL follows grade), canopy sky-occlusion (RESEARCH_01 §B.5 item 2) |
+| **D2** Thin "lollipop" forest on bare hills | RESEARCH_01 §B.6 (impostors), §G3c tile scatter reused for understory (below), G2a rain fog for the far layers |
+| **D3** Crowns read as cards | **G1** a–c (sky back-light + crown occlusion, cluster cards, anti-aliased edges) |
+| **D4** Stream has no water | RESEARCH_01 §B.3 (flow map, Beer–Lambert, foam) |
+| **D5** Stream bed reads as beach sand | **G3** (ripple normals, near parallax, clutter); the albedo and silt changes are art values (GAP_REVIEW §5) |
+| **D6** Puddles are dark stains, not mirrors | RESEARCH_01 §B.4 (SSR + local probe fallback). The Designer's "env with the tree-line silhouette" is the cheap version of the same idea |
+| **D7** Rain barely reads | **G4** (sky-lit streaks, length, splashes), **G2a** (rain fog, curtains, ground mist) |
+| **D8** Too clean, no debris | **G3c** (clutter on the grass tile system) |
+| **D9** Flat composition | No technique needed (placement) |
+| **D10** Flat white sky | **G7** + **G5c** |
+
+## Agreed top 5: build order and ms budget
+
+This follows the Designer's suggested order (light first, then forest mass, crowns, water, rain). For each step I've picked the highest quality-per-ms technique.
+Budgets are **estimates at 1080p, mid-range GPU**. Measure each step with the timing overlay (ROADMAP 1.1) before starting the next.
+
+| Step | Designer gaps | Build (in this order) | Budget (est.) |
+|---|---|---|---|
+| **1. Light and value structure** | D1, D10 | (a) GTAO on the existing MRT normal+depth, 0.5 res, 8–12 samples, `lit × mix(1, ao, 0.8)` (G6a). (b) **Canopy sky-occlusion**: one tap of the existing rain collision height map (canopy above the surface?) feeding the materials' `aoNode`, so the IBL and hemi drop to ×0.35 under a full canopy (per GAP_REVIEW). This is the same tap as RESEARCH_01 §B.5 item 2. (c) IBL 0.9 → 0.6 in Overcast. (d) Grade presets as 3D LUTs + an AgX/Neutral trial (G5a/b). (e) Cloud-base contrast in `backgroundNode` (G7). | **≤ 0.9 ms** (GTAO 0.5–0.8, the rest ≈ 0.1) |
+| **2. Forest mass** | D2 | (a) A **far ring of 300–600 impostors** at 35–90 m: cross billboards first (a cheap bake), octahedral if the popping shows (RESEARCH_01 §B.6). (b) **Understory** of 2–4 m saplings and shrubs as cards, placed with the grass **tile system** (bounds + density LOD, RESEARCH_02 §1), about 1 per 6 m² in the 14–35 m ring. (c) Dark rim albedo + fog +0.006 past 40 m (art values). Prefer cards for the understory: 300 real ez-tree saplings at ~2 k triangles each would cost about 0.6 M alpha-tested triangles. | **≤ 1.0 ms** (impostors 0.3–0.6 with overdraw, understory cards 0.2–0.4) |
+| **3. Crowns** | D3 | (a) Sky back-light + crown occlusion in `emissiveNode` and `aoNode` (G1a). (b) Trunk moss/lichen mask by world-up + base height (≈ 0, art values in GAP_REVIEW §3). (c) **Cluster leaf cards** (G1b) rather than ez-tree ×1.5–2 leaves: the GAP_REVIEW's "more leaves" would add about 0.35–0.7 M alpha-tested triangles, roughly +0.4–0.8 ms. | **≤ 0.2 ms** with clusters (≈ +0.6 ms if leaves are simply doubled) |
+| **4. Water** | D4, D6, D5 | (a) Stream ribbon: analytic flow map, Beer–Lambert tannin, rock foam (RESEARCH_01 §B.3). (b) SSR → local cubemap fallback for puddles and the stream (RESEARCH_01 §B.4a). (c) Bed albedo, silt and ripple changes (GAP_REVIEW §5) + raindrop ripples on all flat wet ground (G3a). | **≤ 0.5 ms** (ribbon 0.2–0.4, probe fallback ≈ 0.05, ripples ≈ 0.1) |
+| **5. Rain readability** | D7 | (a) Streaks coloured by sky radiance (G4a). This is the physical answer to GAP_REVIEW's "brighter against dark backdrops", and it doesn't need the scene colour, which the streaks can't sample because they render inside the scene pass. (b) Physical streak length + a few large close drops (G4b). (c) Rain fog + curtain modulation + a 0.3 m ground-mist band in the analytic fog (G2a). (d) Material-aware splashes (G4c), then canopy drips. | **≤ 0.3 ms** |
+
+**Total: about 2.5–3 ms (est.)** for all five steps. The grass rework freed about 1.4 M triangles (2.16 M → ≈ 0.7 M drawn), which should cover most of it on "high". If step 2 overruns, the first lever is impostor overdraw (smaller cards, `alphaTest` 0.6).
+**Deferred:** volumetric shafts (G2b, 0.4–1.0 ms, "After rain" only), alpha-to-coverage or TRAA (G1c/G6c, waiting on the AA decision), clutter (D8 / G3c), and composition anchors (D9, placement only).
+
+## Photo references for gaps D1, D2 and D5 (requested by the Designer)
+
+Links only; nothing was downloaded. The agency photos (USGS, NPS, USFWS) are public domain. Check each file's licence before any reuse.
+
+| Gap | Where to look | What to take from it |
+|---|---|---|
+| **D1** overcast forest-floor values | [Wikimedia Commons: Category:Forest floors](https://commons.wikimedia.org/wiki/Category:Forest_floors); NPS Olympic NP, [temperate rain forests](https://home.nps.gov/olym/learn/nature/temperate-rain-forests.htm) and [mosses](https://www.nps.gov/olym/learn/nature/mosses.htm); USGS [moss-covered trees](https://www.usgs.gov/media/images/a-photo-moss-covered-trees) and [moss-covered logs](https://www.usgs.gov/media/images/a-photo-moss-covered-logs) (Hoh, Spruce Trail) | Sample the values under the canopy vs in open gaps. Expect the dark floor and trunk bases far below the GAP_REVIEW's "25–30% sRGB" today. Moss stays matte even when soaked (RESEARCH_01 pillar 4). |
+| **D2** dense forest edge from a clearing | [Commons: Category:Glades](https://commons.wikimedia.org/wiki/Category:Glades) (open areas inside woodland: the "clearing looking out" view); [Commons: Category:Forest boundaries](https://commons.wikimedia.org/wiki/Category:Forest_boundaries); [Commons: Category:Tree lines](https://commons.wikimedia.org/wiki/Category:Tree_lines) (mostly alpine, so use it for the silhouette layering only); Schönberger "Cloud Forest" (RESEARCH_01 ref 4) for the fog layers | Look for: a closed dark wall, saplings and shrubs filling the bottom 3 m, trunks visible only in the first rows, and no ground visible beyond. |
+| **D5** forest creek bed | USGS [Clear Creek streambed](https://www.usgs.gov/media/images/clear-creek-streambed) (rocks, leaves and fine sediment seen through the water); USGS [stream with leaves on the banks](https://www.usgs.gov/media/images/stream-leaves-banks) (Bunnell Brook, CT); USFWS [Woodland Stream portrait](https://www.fws.gov/media/woodland-stream-portrait); NASA [tannin-stained water](https://earthobservatory.nasa.gov/images/147517/stained-winyah-bay) (RESEARCH_01 ref 14) | A mixed, darker bed: silt, gravel bars and leaf drifts in the low spots. Banks are mossy and root-laced, not a clean sand edge. |
+
+---
+
+## Research ranking (before reconciliation)
+
+Kept for reference. The agreed top 5 above supersedes the order.
 
 | # | Technique | Gap | Est. cost | Why it ranks here | r187 entry point |
 |---|---|---|---|---|---|
@@ -117,7 +163,7 @@ A raymarched cloud volume (r187 `webgpu_volume_cloud`, `RaymarchingBox` + 3D noi
 ---
 
 ## Open items and follow-ups
-- **Re-rank against the Designer's GAP_REVIEW** once it arrives. The techniques above are independent of the order.
+- **Reconciled** with GAP_REVIEW (PR #14) on 2026-12-18. The link to `../storyboard/GAP_REVIEW.md` resolves once PR #14 merges.
 - **Directional light in `VolumeNodeMaterial`** (G2b) needs a 15-minute spike before it is adopted.
 - **AA decision (MSAA vs TRAA)** affects G1c and G6c. TRAA wins if it is adopted for both.
 - Not reachable from this sandbox: `seblagarde.wordpress.com` and `discourse.threejs.org` (cited from search results).

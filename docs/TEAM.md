@@ -14,6 +14,10 @@
 4. **Urgent messages use priority `now` or `next`.** Plain messages wait until the agent's turn ends; that delay cost about 1.5 h once.
 5. **Reasoning effort.** The owner allows high reasoning effort for hard tasks, for agents and the Lead. Use it for research, debugging, shader/perf work and reviews. Routine edits stay at the default.
 6. **Rebase before review.** PRs must be current with `main`, and visual baselines are regenerated after any intended look change.
-7. **Every PR comes with evidence:** screenshots or test output, and a Vercel preview link for visual changes.
+7. **Every PR comes with evidence:** screenshots or test output, plus **Review Hub links**. Every branch deploys to Vercel, and its preview serves:
+   - the live scene at `/`;
+   - every doc under `docs/` (storyboards, QA reports, research, roadmap) at `/review.html#<path-under-docs>`, e.g. `/review.html#storyboard/STORYBOARD.md`.
+
+   Branch preview URLs are shortened and hashed for long branch names (e.g. `rainy-forest-git-feat-re-22cbd1-….vercel.app`), so don't guess them. Take the URL from the Vercel bot's comment on the PR, or the Lead looks it up through the Vercel API, and the Lead gives the owner the links.
 8. **Agents stand by** (start nothing new) after delivering, until the Lead assigns the next task.
 9. **The owner sees** a short status update at each milestone, plus the preview link to give feedback on.

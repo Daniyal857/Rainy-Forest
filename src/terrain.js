@@ -166,9 +166,9 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const S = sampleSet(sets.sand, uvW, 0.22, { maxRot: 0.35 }); // keep wind-ripple direction
   S.albedo = S.albedo.mul(vec3(0.62, 0.56, 0.5));
   const M = sampleSet(sets.moss, uvW, 0.35);
-  const F = sampleSet(sets.forest, uvW, 0.15);
+  const F = sampleSet(sets.forest, uvW, 0.45); // ~2.2 m tile: 6-14 cm leaves
   // grass soil: forest floor texture re-tinted green-brown at a different scale
-  const G = sampleSet(sets.forest, uvW.add(vec2(13.7, 5.1)), 0.31, { hexScale: 1.3 });
+  const G = sampleSet(sets.forest, uvW.add(vec2(13.7, 5.1)), 0.6, { hexScale: 1.3 });
   const gAlb = mix(G.albedo.mul(vec3(0.55, 0.62, 0.32)), vec3(0.09, 0.11, 0.04), 0.35);
 
   // height-based blending: higher texels win at the boundaries
@@ -203,7 +203,11 @@ export function createTerrain({ mossStamps = [] } = {}) {
   // saturated, darker submerged bed with a faint cool water-column tint
   const bedLum = dot(wet.albedo, vec3(0.3, 0.59, 0.11));
   const bedSat = mix(vec3(bedLum), wet.albedo, 1.25).max(0);
-  const bed = mix(wet.albedo, bedSat.mul(vec3(0.52, 0.56, 0.58)), puddle);
+  // past the shallow rim the bed falls to ~0.045 linear so the reflection reads
+  const deep = smoothstep(pThresh.add(0.03), pThresh.add(0.16), puddleAttr.sub(hBlend.mul(0.12)).add(0.06));
+  const shallowBed = bedSat.mul(vec3(0.52, 0.56, 0.58));
+  const deepBed = bedSat.mul(0.12).add(vec3(0.03, 0.034, 0.036));
+  const bed = mix(wet.albedo, mix(shallowBed, deepBed, deep), puddle);
   const rough = mix(wet.roughness, float(0.04), puddle);
 
   // normals: texture detail flattened by water film (and under standing water)

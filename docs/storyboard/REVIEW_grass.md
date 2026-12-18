@@ -36,3 +36,29 @@ back-face check. "Meadow" is a mid-distance view, `?cam=-12,2.5,20,0,0.3,6`.
 **Approve with tweaks.** Colour, coverage, droop and the soil tint meet ART_TARGETS §1.
 Before shot 07 can be called done (P6 backlit glow), it needs the **translucency, clump fan and back-face** numbers
 above. I'll re-shoot 06, 07 and the gust cam after the tweak commit.
+
+---
+
+## Re-shoot after the tweaks (`feat/grass-rework` @ f8d3ad5)
+
+| Cam | 0e7a710 (first review) | f8d3ad5 (tweaks) |
+|---|---|---|
+| 06 moss and log | ![](frames/grass_new_shot06.jpg) | ![](frames/grass_f8d_shot06.jpg) |
+| 07 backlit gust | ![](frames/grass_new_shot07.jpg) | ![](frames/grass_f8d_shot07.jpg) |
+
+Gust cam, two freeze frames 1 s apart:
+
+| `t=30` | `t=31` |
+|---|---|
+| ![](frames/grass_f8d_gust_t30.jpg) | ![](frames/grass_f8d_gust_t31.jpg) |
+
+| Item | Verdict | Notes |
+|---|---|---|
+| Colour / tips | **OK** | The top third now lifts to a light yellow-green, and the field has value variation instead of a flat dark mid-green. |
+| Clump fan | **OK** | The 35° cap works: clumps stand up as tufts, and the star/agave shapes are gone (shot 06). |
+| Backlit glow (07) | **OK, meets P6** | Blades against the sky read clearly lighter and yellower than the ones below the horizon line. |
+| Gust back faces | **OK** | Lighter undersides now read across the field, and the t30 → t31 pair shows the pattern shifting. The band is best judged in motion on the preview. |
+| Moss-zone tufts | **OK** | There are a few more tufts along the log, and the moss still dominates (P4). |
+| **Minor, non-blocking** | **Nit** | A few flipped blades go **near-white/silvery** (shot 06, right clump; some at the gust cam): back-face lift plus emissive pushes them past the yellow-green. If you touch it again, use back-face multiplier **×(1.5, 1.45, 0.85)** (less blue) and back-face emissive **×1.4 → ×1.2**. |
+
+**Final verdict: signed off.** PR #11 meets ART_TARGETS §1 at storyboard shots 05, 06 and 07. The nit above is optional.

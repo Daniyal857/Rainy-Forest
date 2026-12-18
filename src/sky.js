@@ -100,7 +100,8 @@ export class Lightning {
   constructor(lights, onStrike) {
     this.lights = lights;
     this.onStrike = onStrike;
-    this.enabled = true;
+    // frozen test/storyboard renders get no random strikes unless &lightning is set
+    this.enabled = !P.has('freeze') || P.has('lightning');
     this.next = 6 + rnd() * 8;
     this.pulses = [];
     this.baseSun = lights.sun.intensity;

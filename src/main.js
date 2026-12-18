@@ -124,7 +124,7 @@ async function init() {
   const ui = {
     rain: weather.rain.value, autoWet: true, wetness: weather.wetness.value,
     wind: wind.strength.value, windDir: 30, gustSpeed: wind.gustSpeed.value,
-    fog: atmosphere.fogDensity.value, lightning: true, strikeNow: () => lightning.strike(clockTime),
+    fog: atmosphere.fogDensity.value, lightning: lightning.enabled, strikeNow: () => lightning.strike(clockTime),
     ssr: 1, bloom: 0.25, veil: 1, exposure: 0.95, autoRotate: true, timeScale: 1, sound: false,
   };
   const gui = new GUI({ title: 'Rainy Forest' });

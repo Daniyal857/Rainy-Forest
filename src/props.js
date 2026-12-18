@@ -42,9 +42,10 @@ function pebbleMaterial() {
   const m = new THREE.MeshStandardNodeMaterial();
   const h = hash(instanceIndex.add(17));
   const h2 = hash(instanceIndex.add(911));
-  const base = mix(vec3(0.16, 0.14, 0.12), vec3(0.34, 0.31, 0.27), h).mul(mix(float(0.8), float(1.1), h2));
+  // Designer ART target: dry ~(0.12, 0.11, 0.095) linear, wet ~(0.05, 0.047, 0.042)
+  const base = mix(vec3(0.09, 0.083, 0.072), vec3(0.15, 0.137, 0.118), h).mul(mix(float(0.85), float(1.1), h2));
   const speck = mx_noise_float(positionLocal.mul(9)).mul(0.08).add(1);
-  const wet = wetSurface(base.mul(speck), float(0.7), float(0.45), normalWorld.y.mul(0.4).add(0.6));
+  const wet = wetSurface(base.mul(speck), float(0.7), float(0.9), normalWorld.y.mul(0.4).add(0.6));
   m.colorNode = wet.albedo;
   m.roughnessNode = wet.roughness;
   m.mrtNode = mrt({ output, metalrough: vec2(wet.film.mul(0.1), wet.roughness) });

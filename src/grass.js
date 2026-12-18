@@ -70,7 +70,7 @@ function placeClumps(count, avoid, rand) {
     const w = splatAt(cx, cz);
     const patchN = simplex2(cx * 0.35, cz * 0.35) + simplex2(cx * 1.3, cz * 1.3) * 0.35;
     const clumpMask = ss(-0.35, 0.45, patchN);
-    let p = w[2] * (0.5 + 0.5 * clumpMask) + w[1] * 0.07 * clumpMask + w[3] * 0.1 * clumpMask;
+    let p = w[2] * (0.5 + 0.5 * clumpMask) + w[1] * 0.12 * clumpMask + w[3] * 0.1 * clumpMask;
     p *= ss(2.8, 4.5, streamDist(cx, cz));     // keep the sand bed mostly clear
     if (rand() > p) continue;
     let blocked = false;
@@ -88,10 +88,10 @@ function placeClumps(count, avoid, rand) {
       const x = cx + ox, z = cz + oz;
       const outA = Math.atan2(oz, ox);
       const facing = outA + (rand() - 0.5) * 0.7;
-      const restA = Math.atan2(Math.sin(outA) * 0.7 + Math.sin(rest0) * 0.3, Math.cos(outA) * 0.7 + Math.cos(rest0) * 0.3);
+      const restA = Math.atan2(Math.sin(outA) * 0.45 + Math.sin(rest0) * 0.55, Math.cos(outA) * 0.45 + Math.cos(rest0) * 0.55);
       const h = hC * (0.8 + rand() * 0.4) * (0.1 + rand() * rand() * 0.34);
       const dead = rand() < 0.12;
-      const fan = 0.17 + rand() * 0.44 + ((dead || h > 0.35) ? 0.25 : 0);
+      const fan = Math.min(0.61, 0.17 + rand() * 0.44 + ((dead || h > 0.35) ? 0.25 : 0)); // <= 35 deg (Designer)
       pos.set([x, heightAt(x, z) - 0.02, z, facing], n * 4);
       par.set([h, 0.016 + rand() * 0.014, fan, rand()], n * 4);
       clp.set([restA, 0.6 + rand() * 0.8, cSeed, (dead ? 1 : 0) + phase * 0.5], n * 4);
@@ -208,9 +208,9 @@ function grassMaterial() {
   mat.normalNode = cameraViewMatrix.mul(vec4(Nf, 0)).xyz.normalize();
 
   // albedo in linear ART_TARGETS values (RESEARCH_02 §3.1)
-  const root = vec3(0.015, 0.025, 0.006), mid = vec3(0.08, 0.15, 0.03), tip = vec3(0.14, 0.22, 0.04);
+  const root = vec3(0.015, 0.025, 0.006), mid = vec3(0.08, 0.15, 0.03), tip = vec3(0.17, 0.25, 0.05);
   let albedo = mix(root, mid, smoothstep(0.0, 0.35, t));
-  albedo = mix(albedo, tip, smoothstep(0.55, 1.0, t));
+  albedo = mix(albedo, tip, smoothstep(0.45, 1.0, t));
   const patch = varying(mx_noise_float(vec3(base.x.div(4.5), 0, base.z.div(4.5))));
   const hueT = cSeed.sub(0.5).mul(0.5).add(patch.mul(0.25));           // - blue-green / + yellow-green
   albedo = mix(albedo, albedo.mul(vec3(1.25, 1.0, 0.55)), hueT.max(0));
@@ -218,7 +218,7 @@ function grassMaterial() {
   albedo = albedo.mul(float(1).add(cSeed.sub(0.5).mul(0.3))).mul(float(1).add(patch.mul(0.08)));
   albedo = dead.select(mix(albedo, vec3(0.28, 0.22, 0.09), smoothstep(0.6, 0.8, t)), albedo);
   const backFace = faceDirection.lessThan(0);
-  albedo = backFace.select(albedo.mul(vec3(1.3, 1.25, 1.0)), albedo);   // lighter, yellower backs
+  albedo = backFace.select(albedo.mul(vec3(1.55, 1.45, 1.05)), albedo);   // lighter, yellower backs
 
   const wet = wetSurface(albedo, float(0.62), float(0.3));
   mat.colorNode = wet.albedo;
@@ -239,7 +239,7 @@ function grassMaterial() {
   const skyIrr = mix(atmosphere.skyHorizon, atmosphere.skyTop, 0.5).mul(0.9).mul(weather.flash.mul(2).add(1));
   const Eback = mix(vec3(0.025, 0.024, 0.016), skyIrr, backUp);
   const viewT = NdotV.oneMinus().pow(1.5).mul(0.5).add(0.5);
-  const trans = vec3(0.2, 0.3, 0.04).mul(Eback).mul(viewT).mul(0.3).mul(t.pow(0.7))
+  const trans = vec3(0.26, 0.36, 0.05).mul(Eback).mul(viewT).mul(0.9).mul(t.pow(0.7))
     .mul(vBack.mul(0.4).add(1));
   mat.emissiveNode = backFace.select(trans.mul(1.4), trans);
   return mat;

@@ -224,6 +224,10 @@ The keys are (time, value) pairs, linearly interpolated. `grade` is a blend weig
 between presets: 0 = Overcast, 1 = Dusk storm, 2 = After rain. It lerps every
 grade parameter between neighbouring presets.
 
+> **Units:** `fog` is the real `atmosphere.fogDensity` (exponential height-fog density, range
+> 0–0.06, default 0.012), the same as the `?fog=` URL param. It is **not** normalised to 0–1, so
+> don't rescale it. `wind` is 0–1.5 and `rain` and `wet` are 0–1.
+
 | t (s) | rain | wind | wet | fog | gustSpeed | grade | event |
 |------:|-----:|-----:|----:|----:|----------:|------:|-------|
 | 0     | 0.25 | 0.35 | 0.55 | 0.022 | 5 | 0 (Overcast) | exposure fades in from black (0–2 s) |
@@ -268,14 +272,16 @@ I found these while scouting (WebGL path at `q=low` and `q=high`, `main` at 9811
 They are ordered by how much they hurt the shots above.
 
 1. **Puddles read as muddy brown smudges**, not water (shots 03, 04, 10). They show
-   no visible sky or tree reflection in the WebGL path. *This may already be fixed by
-   the `feat/litter-tiling-clear-puddles` branch; re-check once it merges.* Shots 04
-   and 10 depend on it.
+   no visible sky or tree reflection in the WebGL path. **Update:** PR #2 (1081dfc) removes the mud
+   tint and makes the bed see-through. It is better, but it doesn't read as a mirror yet from
+   the storyboard cams; see [ART_TARGETS.md §0.1](ART_TARGETS.md). Shots 04 and 10 depend on it.
 2. **Leaf-litter texture is far too large and tiles visibly.** The individual
    leaves are about 30–40 cm long, flat and cartoon-like, and the hex repetition shows
    in low shots (scout views at the oak base and the west grass). Recommend
    roughly a 3× smaller texel scale for the forest layer, plus darker and more varied
-   albedo. Hex tiling (feat branch) fixes the repetition, but not the scale.
+   albedo. **Update:** measured on PR #2, the leaves
+   are 17–42 cm (scale 0.15). The target is 5–12 cm, so the scale should be ≈ 0.50, or the texture
+   regenerated with smaller leaves; see [ART_TARGETS.md §0.2](ART_TARGETS.md).
 3. **Grass blades read as dark grey-blue sticks** from many angles, especially at
    `q=low` where they are sparse isolated spikes. They need a green transmission or
    backface term, a lighter tip colour, curvature and clumping (ROADMAP 3.1). Shot 06

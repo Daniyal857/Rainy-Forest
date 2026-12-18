@@ -31,6 +31,24 @@ WebGL 2 backend), `?nogui`, `?cam=x,y,z,tx,ty,tz`, `?rain=0..1`, `?wind=0..1.5`,
 | Post | MRT scene pass, SSR, bloom (lightning and glints only), screen-space rain veils over distant geometry, grade, vignette and grain. ACES tone mapping. |
 | Audio | Fully synthesized with WebAudio: rain hiss and body, band-passed wind that follows gusts, random drips, and thunder delayed by strike distance with a crack for close strikes. |
 
+## Tests (`tests/`)
+
+Headless Chromium + SwiftShader; Playwright must be installed (it is in the dev
+container). Each script starts its own Vite server (or set `BASE_URL`).
+
+```bash
+npm run test:compile            # WebGPU + WebGL, with/without post: shader, GPU-validation and page errors
+npm run test:visual             # 5 fixed cameras (WebGL) vs docs/baseline/*.jpg
+npm run test:visual -- --update # re-baseline after an intended visual change
+npm run test:perf               # draw calls / triangles / GPU memory per preset (feeds docs/PERF.md)
+```
+
+The visual suite pins the clock and seeds `Math.random` from outside the app,
+so renders are bit-exact between runs. Headless WebGPU only works through an
+offscreen swap-chain shim (see `tests/lib.mjs`); without it the device is
+destroyed on the first present and shader errors go unreported. Findings live in
+`docs/QA_REPORT.md` and the perf budget in `docs/PERF.md`.
+
 ## Asset pipeline (`tools/`)
 
 - `blender_assets.py` runs headless Blender 5.3 (`pip install bpy`). It sculpts 6 rocks as high-poly meshes (plane-cut facets, strata, fBm, chips) and bakes them in Cycles onto low-poly game meshes: a tangent normal map, procedural albedo with pointiness-driven cavity grime, and self-only AO into one 2048 atlas. It also models a fallen log, a stump with root flares and cut-end ring masks, 3 procedural ferns (fronds with pinnae and wind weights in the UVs) and 2 mushroom clusters, then exports `public/models/forest_kit.glb` and renders `docs/blender_kit_preview.png`.

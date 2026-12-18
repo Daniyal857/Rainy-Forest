@@ -20,6 +20,17 @@ References are described in words only (nothing downloaded). The idea is
 | ![](frames/shot04.jpg) | ![](frames/pr2_shot04.jpg) |
 | ![](frames/shot10.jpg) | ![](frames/pr2_shot10.jpg) |
 
+**Re-shoot on 4c9b5fc** (darker deep bed):
+
+| 4c9b5fc shot 04 | 4c9b5fc shot 10 |
+|---|---|
+| ![](frames/pr2b_shot04.jpg) | ![](frames/pr2b_shot10.jpg) |
+
+*Verdict:* the deep beds now read as dark, cool water with a see-through rim and
+visible rain rings. That is a clear step toward the mirror look. The remaining gap
+is the SSR tree/trunk structure in the near puddles (still not visible on the
+WebGL path, and with QA). Notes below refer to 1081dfc.
+
 - **Improved:** the brown mud tint is gone. The bed reads as cooler and
   see-through, the ripple rings are visible, and far puddles at grazing angles
   pick up the sky (the white slivers upstream in shot 10).

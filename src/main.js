@@ -77,7 +77,7 @@ async function init() {
 
   const avoid = [...props.avoid, ...placed.map((t) => ({ x: t.x, z: t.z, r: t.bush ? 0.6 : 0.9 }))];
   const grass = createGrass({ count: Q.grass, avoid });
-  scene.add(grass.mesh);
+  scene.add(grass.group);
   await progress('summoning rain (compute)…');
 
   const rain = new Rain(renderer, scene, { maxDrops: Q.drops });
@@ -114,7 +114,7 @@ async function init() {
   for (let i = 0; i < 4; i++) {
     camera.position.copy(camStart).sub(tgt).applyAxisAngle(new THREE.Vector3(0, 1, 0), i * Math.PI / 2).add(tgt);
     camera.lookAt(tgt);
-    rain.update(1 / 60, i / 60, tgt); renderFrame(); await new Promise((r) => setTimeout(r, 0));
+    grass.update(camera); rain.update(1 / 60, i / 60, tgt); renderFrame(); await new Promise((r) => setTimeout(r, 0));
   }
   camera.position.copy(camStart); camera.lookAt(tgt); controls.update();
   await renderer.backend.device?.queue.onSubmittedWorkDone();
@@ -219,10 +219,11 @@ async function init() {
     const g = Math.max(0, simplex2(clockTime * 0.25, 3.1) * 0.5 + 0.5);
     ambience.update(ui.rain, wind.strength.value, g * g * 1.4);
 
+    grass.update(camera);
     renderFrame();
   });
 
-  window.__forest = { renderer, scene, camera, controls, ui, rain, post, lightning };
+  window.__forest = { renderer, scene, camera, controls, ui, rain, post, lightning, grass };
 }
 
 init().catch((e) => {

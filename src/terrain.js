@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, texture, positionWorld, attribute, varying, mix, smoothstep, max,
   mx_noise_float, floor, fract, sin, exp, hash, normalize, cameraViewMatrix, normalWorldGeometry, uniform,
-  mrt, length, dot, cos, Loop, output, dFdx, dFdy, step, packNormalToRGB,
+  mrt, length, dot, cos, Loop, output, dFdx, dFdy, step,
 } from 'three/tsl';
 import { fbm2, simplex2, smoothstep as ss } from './noise.js';
 import { weather, wetSurface } from './weather.js';
@@ -84,10 +84,11 @@ function sampleSet(set, uvBase, scale, { maxRot = Math.PI, hexScale = 1.7, contr
   const verts = [base.add(vec2(sFlag, sFlag)), base.add(vec2(sFlag, sFlag.oneMinus())), base.add(vec2(sFlag.oneMinus(), sFlag))];
 
   const taps = verts.map((v) => {
-    const seed = v.x.mul(127.1).add(v.y.mul(311.7)).add(1000.0);
+    // hash() casts to uint: keep the seed positive and integral (hex coords stay well inside ±512)
+    const seed = v.x.add(512).mul(1031).add(v.y.add(512));
     const ang = hash(seed).sub(0.5).mul(2 * maxRot);
     const c = cos(ang), s = sin(ang);
-    const off = vec2(hash(seed.add(17.0)), hash(seed.add(39.0))).mul(8.0);
+    const off = vec2(hash(seed.add(1999993)), hash(seed.add(3999971))).mul(8.0);
     const uvR = rot2(uv, c, s).add(off);
     const gx = rot2(dx, c, s), gy = rot2(dy, c, s);
     const a = texture(set.albedo, uvR).grad(gx, gy).rgb;
@@ -154,7 +155,7 @@ export function createTerrain({ mossStamps = [] } = {}) {
   geo.computeVertexNormals();
 
   const sets = { sand: loadSet('sand'), moss: loadSet('moss'), forest: loadSet('forest') };
-  const mat = new THREE.MeshPhysicalNodeMaterial();
+  const mat = new THREE.MeshStandardNodeMaterial();
 
   const wp = positionWorld;
   const uvW = vec2(wp.x, wp.z.negate());
@@ -196,9 +197,9 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const shore = smoothstep(pThresh.sub(0.12), pThresh, puddleAttr.sub(hBlend.mul(0.12)).add(0.06));
 
   const wet = wetSurface(albedo, rough0, porosity.add(shore.mul(0.3)).min(1));
-  // Clear puddles: the base layer is the submerged bed (visible, slightly
-  // darker/cooler, smoothed silt), the water itself is a clear-coat layer with
-  // a near-perfect mirror surface that only carries the rain ripples.
+  // Clear puddles: the albedo is the submerged bed (visible, slightly darker and
+  // cooler); the surface is a near-mirror whose normal only carries the rain
+  // ripples, and SSR (additive in post.js) supplies the reflections.
   // saturated, darker submerged bed with a faint cool water-column tint
   const bedLum = dot(wet.albedo, vec3(0.3, 0.59, 0.11));
   const bedSat = mix(vec3(bedLum), wet.albedo, 1.25).max(0);
@@ -225,12 +226,10 @@ export function createTerrain({ mossStamps = [] } = {}) {
   mat.metalnessNode = float(0);
   mat.aoNode = mix(ao, float(1), puddle.mul(0.5)).mul(0.7).add(0.3);
   mat.normalNode = toView(normalize(mix(nW, nWater, puddle)));
-  // tell the SSR pass where it should reflect (puddles + glossy wet film),
-  // using the water surface normal on puddles so reflections stay crisp
-  const ssrNormal = normalize(mix(toView(nW), toView(nWater), puddle));
+  // tell the SSR pass where it should reflect (puddles + glossy wet film);
+  // the scene MRT already writes normalView (= normalNode) for SSR
   mat.mrtNode = mrt({
     output,
-    normal: packNormalToRGB(ssrNormal),
     metalrough: vec2(puddle.mul(0.9).add(wet.film.mul(shore).mul(0.25)), rough),
   });
 

@@ -218,7 +218,7 @@ function grassMaterial() {
   albedo = albedo.mul(float(1).add(cSeed.sub(0.5).mul(0.3))).mul(float(1).add(patch.mul(0.08)));
   albedo = dead.select(mix(albedo, vec3(0.28, 0.22, 0.09), smoothstep(0.6, 0.8, t)), albedo);
   const backFace = faceDirection.lessThan(0);
-  albedo = backFace.select(albedo.mul(vec3(1.55, 1.45, 1.05)), albedo);   // lighter, yellower backs
+  albedo = backFace.select(albedo.mul(vec3(1.5, 1.45, 0.85)), albedo);   // lighter, yellower backs
 
   const wet = wetSurface(albedo, float(0.62), float(0.3));
   mat.colorNode = wet.albedo;
@@ -241,7 +241,7 @@ function grassMaterial() {
   const viewT = NdotV.oneMinus().pow(1.5).mul(0.5).add(0.5);
   const trans = vec3(0.26, 0.36, 0.05).mul(Eback).mul(viewT).mul(0.9).mul(t.pow(0.7))
     .mul(vBack.mul(0.4).add(1));
-  mat.emissiveNode = backFace.select(trans.mul(1.4), trans);
+  mat.emissiveNode = backFace.select(trans.mul(1.2), trans);
   return mat;
 }
 

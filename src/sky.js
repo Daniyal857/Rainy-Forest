@@ -14,8 +14,12 @@ const rnd = P.has('freeze') ? mulberry32(+(P.get('seed') ?? 1)) : Math.random;
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 // Overcast lighting: the sky dome IS the light source. These HDR radiances are
 // shared by the visible sky, the IBL environment and the fog in-scattering.
-const SKY_TOP = lin(0.66, 0.70, 0.75).multiplyScalar(0.8);
-const SKY_HOR = lin(0.82, 0.84, 0.86).multiplyScalar(0.95);
+// Step 1 (TARGET_D1_D10 §SKY): darker zenith so the sky has a gradient, not a flat white.
+const SKY_TOP = lin(0.40, 0.43, 0.48);
+const SKY_HOR = lin(0.66, 0.68, 0.70);
+// the IBL keeps the previous (brighter) dome; its level is set by environmentIntensity
+const IBL_TOP = lin(0.66, 0.70, 0.75).multiplyScalar(0.8);
+const IBL_HOR = lin(0.82, 0.84, 0.86).multiplyScalar(0.95);
 export const atmosphere = {
   fogDensity: uniform(0.012),
   fogColor: uniform(lin(0.27, 0.30, 0.33)),
@@ -29,13 +33,18 @@ export function setupSky(scene) {
   scene.backgroundNode = Fn(() => {
     const dir = positionWorldDirection;
     const up = dir.y.max(0.0);
-    const base = mix(atmosphere.skyHorizon, atmosphere.skyTop, smoothstep(0.0, 0.6, up));
+    let base = mix(atmosphere.skyHorizon, atmosphere.skyTop, smoothstep(0.0, 0.6, up));
+    // +6% brighter band 3-8 deg above the horizon (light under the cloud deck)
+    base = base.mul(float(1).add(smoothstep(0.03, 0.06, up).mul(smoothstep(0.16, 0.1, up)).mul(0.06)));
     const plane = dir.xz.div(dir.y.max(0.04)).mul(0.6);
     const drift = vec2(wind.direction.x, wind.direction.y).mul(weather.time.mul(0.018).mul(wind.strength.add(0.3)));
     const c1 = mx_fractal_noise_float(vec3(plane.add(drift), weather.time.mul(0.01)), 5, 2.0, 0.5).mul(0.5).add(0.5);
     const c2 = mx_fractal_noise_float(vec3(plane.mul(2.7).add(drift.mul(1.6)), 7.3), 3, 2.0, 0.5).mul(0.5).add(0.5);
-    const cloud = smoothstep(0.35, 0.85, c1.mul(0.75).add(c2.mul(0.35)));
-    let col = mix(base, base.mul(vec3(0.62, 0.65, 0.7)), cloud.mul(smoothstep(0.0, 0.3, up)));
+    // contrastier deck: dark cloud bases, brighter gaps (cover ~80%)
+    const n = c1.mul(0.75).add(c2.mul(0.35)).sub(0.55).mul(1.5).add(0.55);
+    const cloud = smoothstep(0.42, 0.78, n.add(0.12));
+    const gaps = base.mul(1.12);
+    let col = mix(gaps, base.mul(vec3(0.45, 0.47, 0.5)), cloud.mul(smoothstep(0.0, 0.3, up)));
     // lightning lights up the cloud bases from inside
     col = col.add(vec3(0.75, 0.8, 1.0).mul(weather.flash).mul(cloud.mul(3.0).add(1.0)));
     // fade to fog color at the horizon so the forest edge melts into mist
@@ -52,7 +61,7 @@ export function setupSky(scene) {
   // ---- environment (image-based lighting): equirect gradient sky over a dark forest ring
   const W = 256, H = 128;
   const data = new Float32Array(W * H * 4);
-  const top = SKY_TOP.clone().multiplyScalar(2.6), hor = SKY_HOR.clone().multiplyScalar(2.4);
+  const top = IBL_TOP.clone().multiplyScalar(2.6), hor = IBL_HOR.clone().multiplyScalar(2.4);
   const ground = lin(0.03, 0.028, 0.022), trees = lin(0.045, 0.055, 0.045);
   const c = new THREE.Color();
   for (let y = 0; y < H; y++) {
@@ -76,10 +85,10 @@ export function setupSky(scene) {
   env.magFilter = THREE.LinearFilter;
   env.needsUpdate = true;
   scene.environment = env;
-  scene.environmentIntensity = 0.9;
+  scene.environmentIntensity = 0.6;
 
   // ---- lights
-  const hemi = new THREE.HemisphereLight(0x9fb0c0, 0x2b2a1c, 0.12);
+  const hemi = new THREE.HemisphereLight(0x9fb0c0, 0x2b2a1c, 0.06);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xe6e4dc, 1.5);
   sun.position.set(-30, 50, -18);

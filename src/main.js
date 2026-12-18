@@ -12,6 +12,7 @@ import { setupSky, Lightning, atmosphere } from './sky.js';
 import { createPipeline } from './post.js';
 import { Ambience } from './audio.js';
 import { simplex2 } from './noise.js';
+import { setCanopy, canopyAO } from './canopy.js';
 
 const $status = document.getElementById('status');
 const FREEZE = new URLSearchParams(location.search).has('freeze');
@@ -43,8 +44,11 @@ async function init() {
   const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL: params.has('webgl') });
   renderer.setPixelRatio(Q.dpr);
   renderer.setSize(innerWidth, innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  // Step 1 grade (TARGET_D1_D10): Neutral keeps greens green and the sky unsquashed;
+  // ?tm=aces for A/B against the old look
+  const TM = params.get('tm') === 'aces';
+  renderer.toneMapping = TM ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = TM ? 0.95 : 1.1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   document.getElementById('app').appendChild(renderer.domElement);
@@ -63,6 +67,7 @@ async function init() {
 
   const { group: forest, placed, bark } = createForest();
   scene.add(forest);
+  setCanopy(placed);
   await progress('placing Blender props…');
 
   const props = await createProps({ trees: placed, bark });
@@ -78,6 +83,15 @@ async function init() {
   const avoid = [...props.avoid, ...placed.map((t) => ({ x: t.x, z: t.z, r: t.bush ? 0.6 : 0.9 }))];
   const grass = createGrass({ count: Q.grass, avoid });
   scene.add(grass.group);
+  // canopy sky-occlusion (Step 1 / gap D1): ground under crowns sees less overcast sky
+  const occluded = new Set();
+  for (const root of [terrain, grass.group, props.group]) root.traverse((o) => {
+    const m = o.material;
+    if (!m?.isNodeMaterial || occluded.has(m)) return;
+    occluded.add(m);
+    m.aoNode = m.aoNode ? m.aoNode.mul(canopyAO()) : canopyAO();
+    m.needsUpdate = true;
+  });
   await progress('summoning rain (compute)…');
 
   const rain = new Rain(renderer, scene, { maxDrops: Q.drops });
@@ -125,7 +139,7 @@ async function init() {
     rain: weather.rain.value, autoWet: true, wetness: weather.wetness.value,
     wind: wind.strength.value, windDir: 30, gustSpeed: wind.gustSpeed.value,
     fog: atmosphere.fogDensity.value, lightning: lightning.enabled, strikeNow: () => lightning.strike(clockTime),
-    ssr: 1, bloom: 0.25, veil: 1, exposure: 0.95, autoRotate: true, timeScale: 1, sound: false,
+    ssr: 1, bloom: 0.25, veil: 1, exposure: renderer.toneMappingExposure, autoRotate: true, timeScale: 1, sound: false,
   };
   const gui = new GUI({ title: 'Rainy Forest' });
   const fW = gui.addFolder('Weather');

@@ -160,6 +160,10 @@ async function init() {
     renderer.setSize(innerWidth, innerHeight);
   });
 
+  // material mrtNodes write extra targets (SSR inputs) that only exist in the
+  // post pipeline; rendering them straight to the canvas drops those meshes
+  if (params.has('nopost')) scene.traverse((o) => { if (o.material?.mrtNode) { o.material.mrtNode = null; o.material.needsUpdate = true; } });
+
   renderer.setAnimationLoop(() => {
     const now = performance.now();
     const realDt = Math.min(0.1, (now - last) / 1000);

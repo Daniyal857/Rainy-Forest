@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, texture, positionWorld, attribute, varying, mix, smoothstep, max,
   mx_noise_float, floor, fract, sin, exp, hash, normalize, cameraViewMatrix, normalWorldGeometry, uniform,
-  mrt, length, dot, cos, Loop, output,
+  mrt, length, dot, cos, Loop, output, dFdx, dFdy, step,
 } from 'three/tsl';
 import { fbm2, simplex2, smoothstep as ss } from './noise.js';
 import { weather, wetSurface } from './weather.js';
@@ -62,24 +62,46 @@ export function loadSet(name) {
   };
 }
 
-// anti-tiling: sample at two rotated scales, blend with a low-frequency noise
-const ROT = Math.PI * 0.27;
-function sampleSet(set, uvBase, scale, blend) {
-  const uvA = uvBase.mul(scale);
-  const c = Math.cos(ROT), s = Math.sin(ROT);
-  const uvR = vec2(uvBase.x.mul(c).sub(uvBase.y.mul(s)), uvBase.x.mul(s).add(uvBase.y.mul(c)))
-    .mul(scale * 0.41).add(vec2(0.37, 0.71));
-  const a1 = texture(set.albedo, uvA), a2 = texture(set.albedo, uvR);
-  const n1 = texture(set.normal, uvA), n2 = texture(set.normal, uvR);
-  const d1 = texture(set.data, uvA), d2 = texture(set.data, uvR);
-  // rotate the 2nd normal sample back
-  const nr2 = n2.xyz.mul(2).sub(1);
-  const nb = vec3(nr2.x.mul(c).add(nr2.y.mul(s)), nr2.y.mul(c).sub(nr2.x.mul(s)), nr2.z);
-  return {
-    albedo: mix(a1.rgb, a2.rgb, blend),
-    normal: mix(n1.xyz.mul(2).sub(1), nb, blend),
-    data: mix(d1.rgb, d2.rgb, blend), // r=height g=rough b=ao
-  };
+// anti-tiling: hex-tile stochastic sampling (Mikkelsen, "Practical real-time
+// hex-tiling", JCGT 2022). The plane is covered by a skewed triangle grid; each
+// hex vertex gets its own random offset + rotation, and the 3 surrounding
+// samples are blended with barycentric weights sharpened by the height map,
+// so tiles meet along pebbles/leaf edges instead of cross-fading.
+// Gradients come from the unrotated uv so mip selection is seam free.
+const rot2 = (v, c, s) => vec2(v.x.mul(c).sub(v.y.mul(s)), v.x.mul(s).add(v.y.mul(c)));
+
+function sampleSet(set, uvBase, scale, { maxRot = Math.PI, hexScale = 1.7, contrast = 5.0 } = {}) {
+  const uv = uvBase.mul(scale);
+  const dx = dFdx(uv), dy = dFdy(uv);
+  const st = uv.mul(hexScale);
+  const sk = vec2(st.x.sub(st.y.mul(0.57735027)), st.y.mul(1.15470054));
+  const base = floor(sk);
+  const f = fract(sk);
+  const z = float(1).sub(f.x).sub(f.y);
+  const sFlag = step(0, z.negate());
+  const s2 = sFlag.mul(2).sub(1);
+  const w = [z.negate().mul(s2), sFlag.sub(f.y.mul(s2)), sFlag.sub(f.x.mul(s2))];
+  const verts = [base.add(vec2(sFlag, sFlag)), base.add(vec2(sFlag, sFlag.oneMinus())), base.add(vec2(sFlag.oneMinus(), sFlag))];
+
+  const taps = verts.map((v) => {
+    // hash() casts to uint: keep the seed positive and integral (hex coords stay well inside ±512)
+    const seed = v.x.add(512).mul(1031).add(v.y.add(512));
+    const ang = hash(seed).sub(0.5).mul(2 * maxRot);
+    const c = cos(ang), s = sin(ang);
+    const off = vec2(hash(seed.add(1999993)), hash(seed.add(3999971))).mul(8.0);
+    const uvR = rot2(uv, c, s).add(off);
+    const gx = rot2(dx, c, s), gy = rot2(dy, c, s);
+    const a = texture(set.albedo, uvR).grad(gx, gy).rgb;
+    const nRaw = texture(set.normal, uvR).grad(gx, gy).xyz.mul(2).sub(1);
+    // rotate the tangent-space normal back into the unrotated frame
+    const n = vec3(nRaw.x.mul(c).add(nRaw.y.mul(s)), nRaw.y.mul(c).sub(nRaw.x.mul(s)), nRaw.z);
+    const d = texture(set.data, uvR).grad(gx, gy).rgb;
+    return { a, n, d };
+  });
+  const k = taps.map((t, i) => w[i].max(0).pow(3).mul(exp(t.d.r.mul(contrast))));
+  const sum = k[0].add(k[1]).add(k[2]).add(1e-5);
+  const mixT = (key) => taps[0][key].mul(k[0]).add(taps[1][key].mul(k[1])).add(taps[2][key].mul(k[2])).div(sum);
+  return { albedo: mixT('a'), normal: mixT('n'), data: mixT('d') }; // data: r=height g=rough b=ao
 }
 
 // ------------------------------------------------------------------ rain ripples
@@ -137,17 +159,16 @@ export function createTerrain({ mossStamps = [] } = {}) {
 
   const wp = positionWorld;
   const uvW = vec2(wp.x, wp.z.negate());
-  const blend = varying(smoothstep(-0.25, 0.25, mx_noise_float(vec3(wp.x.mul(0.06), 0.0, wp.z.mul(0.06)))));
   const variation = varying(mx_noise_float(vec3(wp.x.mul(0.025), 3.0, wp.z.mul(0.025))).mul(0.5).add(0.5));
   const w = attribute('splat', 'vec4');
   const puddleAttr = attribute('puddle', 'float');
 
-  const S = sampleSet(sets.sand, uvW, 0.22, blend);
+  const S = sampleSet(sets.sand, uvW, 0.22, { maxRot: 0.35 }); // keep wind-ripple direction
   S.albedo = S.albedo.mul(vec3(0.62, 0.56, 0.5));
-  const M = sampleSet(sets.moss, uvW, 0.35, blend);
-  const F = sampleSet(sets.forest, uvW, 0.2, blend);
+  const M = sampleSet(sets.moss, uvW, 0.35);
+  const F = sampleSet(sets.forest, uvW, 0.45); // ~2.2 m tile: 6-14 cm leaves
   // grass soil: forest floor texture re-tinted green-brown at a different scale
-  const G = sampleSet(sets.forest, uvW.add(vec2(13.7, 5.1)), 0.31, blend.oneMinus());
+  const G = sampleSet(sets.forest, uvW.add(vec2(13.7, 5.1)), 0.6, { hexScale: 1.3 });
   const gAlb = mix(G.albedo.mul(vec3(0.55, 0.62, 0.32)), vec3(0.09, 0.11, 0.04), 0.35);
 
   // height-based blending: higher texels win at the boundaries
@@ -176,31 +197,49 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const shore = smoothstep(pThresh.sub(0.12), pThresh, puddleAttr.sub(hBlend.mul(0.12)).add(0.06));
 
   const wet = wetSurface(albedo, rough0, porosity.add(shore.mul(0.3)).min(1));
-  // muddy water tint
-  const water = mix(wet.albedo, wet.albedo.mul(vec3(0.42, 0.40, 0.36)).add(vec3(0.004, 0.005, 0.004)), puddle);
-  const rough = mix(wet.roughness, float(0.035), puddle);
+  // Clear puddles: the albedo is the submerged bed (visible, slightly darker and
+  // cooler); the surface is a near-mirror whose normal only carries the rain
+  // ripples, and SSR (additive in post.js) supplies the reflections.
+  // saturated, darker submerged bed with a faint cool water-column tint
+  const bedLum = dot(wet.albedo, vec3(0.3, 0.59, 0.11));
+  const bedSat = mix(vec3(bedLum), wet.albedo, 1.25).max(0);
+  // past the shallow rim the bed falls to ~0.045 linear so the reflection reads
+  const deep = smoothstep(pThresh.add(0.03), pThresh.add(0.16), puddleAttr.sub(hBlend.mul(0.12)).add(0.06));
+  const shallowBed = bedSat.mul(vec3(0.52, 0.56, 0.58));
+  const deepBed = bedSat.mul(0.12).add(vec3(0.03, 0.034, 0.036));
+  const bed = mix(wet.albedo, mix(shallowBed, deepBed, deep), puddle);
+  const rough = mix(wet.roughness, float(0.04), puddle);
 
-  // normals: texture detail flattened by water film; ripples on puddles + light ripples on wet sand
+  // normals: texture detail flattened by water film (and under standing water)
   const rip = rainRipples(uvW.mul(1.6), weather.time, weather.rain);
-  const flatten = mix(float(1), float(0.35), wet.film).mul(puddle.oneMinus());
-  const nTS = vec3(tn.x.mul(flatten).add(rip.x.mul(puddle.mul(0.9).add(wet.film.mul(0.12)))),
-    tn.y.mul(flatten).add(rip.y.mul(puddle.mul(0.9).add(wet.film.mul(0.12)))), tn.z);
+  const flatten = mix(float(1), float(0.35), wet.film).mul(mix(float(1), float(0.6), puddle));
+  const ripW = wet.film.mul(0.12).mul(puddle.oneMinus());
+  const nTS = vec3(tn.x.mul(flatten).add(rip.x.mul(ripW)), tn.y.mul(flatten).add(rip.y.mul(ripW)), tn.z);
   // world-space TBN for a xz-mapped heightfield: T=+x, B=-z
   const N = normalWorldGeometry;
   const T = normalize(vec3(1, 0, 0).sub(N.mul(N.x)));
   const B = normalize(vec3(0, 0, -1).sub(N.mul(N.z.negate())));
-  const nW = normalize(T.mul(nTS.x).add(B.mul(nTS.y)).add(N.mul(nTS.z)));
+  const toW = (n) => normalize(T.mul(n.x).add(B.mul(n.y)).add(N.mul(n.z)));
+  const nW = toW(nTS);
+  // water surface: flat, plus ripple rings
+  const nWater = toW(vec3(rip.x.mul(0.9), rip.y.mul(0.9), 1));
+  const toView = (n) => cameraViewMatrix.mul(vec4(n, 0)).xyz.normalize();
 
-  mat.colorNode = water;
+  mat.colorNode = bed;
   mat.roughnessNode = rough;
   mat.metalnessNode = float(0);
-  mat.aoNode = mix(ao, float(1), puddle).mul(0.7).add(0.3);
-  mat.normalNode = cameraViewMatrix.mul(vec4(nW, 0)).xyz.normalize();
-  // tell the SSR pass where it should reflect (puddles + glossy wet film)
-  mat.mrtNode = mrt({ output, metalrough: vec2(puddle.mul(0.95).add(wet.film.mul(shore).mul(0.25)), rough) });
+  mat.aoNode = mix(ao, float(1), puddle.mul(0.5)).mul(0.7).add(0.3);
+  mat.normalNode = toView(normalize(mix(nW, nWater, puddle)));
+  // tell the SSR pass where it should reflect (puddles + glossy wet film);
+  // the scene MRT already writes normalView (= normalNode) for SSR
+  mat.mrtNode = mrt({
+    output,
+    metalrough: vec2(puddle.mul(0.9).add(wet.film.mul(shore).mul(0.25)), rough),
+  });
 
   const dbg = new URLSearchParams(location.search).get('dbg');
   if (dbg === 'puddle') { mat.colorNode = vec3(0); mat.emissiveNode = vec3(puddle, shore, kS); }
+  if (dbg === 'tiles') { mat.colorNode = vec3(0); mat.emissiveNode = albedo; }
   if (dbg === 'normal') { mat.colorNode = vec3(0); mat.emissiveNode = nW.mul(0.5).add(0.5); }
   if (dbg && dbg.startsWith('mirror')) { mat.roughnessNode = float(0.03); mat.colorNode = vec3(0.02); }
   if (dbg === 'mirror2') { mat.normalNode = null; }

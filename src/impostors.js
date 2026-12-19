@@ -25,7 +25,7 @@ export async function bakeImpostors(renderer, variants) {
   const rows = Math.ceil(cells / COLS);
   const rt = new THREE.RenderTarget(COLS * CELL_W, rows * CELL_H, { samples: 0 });
   rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
-  rt.texture.generateMipmaps = true;
+  rt.texture.generateMipmaps = false;   // built once after the last cell (QA #17)
   rt.texture.minFilter = THREE.LinearMipmapLinearFilter;
   rt.texture.magFilter = THREE.LinearFilter;
   rt.texture.anisotropy = 4;
@@ -36,7 +36,8 @@ export async function bakeImpostors(renderer, variants) {
   const prevTarget = renderer.getRenderTarget(), prevAuto = renderer.autoClear;
   const prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
   renderer.setRenderTarget(rt);
-  renderer.setClearColor(0x000000, 0);
+  // clear to a dark foliage tone (alpha 0) so mips and alpha-test edges don't fringe black
+  renderer.setClearColor(new THREE.Color().setRGB(0.035, 0.045, 0.025, THREE.LinearSRGBColorSpace), 0);
   renderer.clear();
   renderer.autoClear = false;
 
@@ -78,6 +79,10 @@ export async function bakeImpostors(renderer, variants) {
     cam.up.set(0, 1, 0);
     meshes.forEach((m) => scene.remove(m));
   });
+  // one empty 1-px render with mips on builds the mip chain once
+  rt.texture.generateMipmaps = true;
+  rt.viewport.set(0, 0, 1, 1); rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true;
+  renderer.render(new THREE.Scene(), cam);
   rt.scissorTest = false;
   rt.viewport.set(0, 0, rt.width, rt.height);
   renderer.autoClear = prevAuto;

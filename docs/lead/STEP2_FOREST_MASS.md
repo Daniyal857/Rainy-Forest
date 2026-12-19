@@ -14,6 +14,11 @@ Built against [GAP_REVIEW §2](#storyboard/GAP_REVIEW.md) and [RESEARCH_03 step 
 - **Bug fixed:** the first version sampled the atlas v-flipped, so every impostor was upside down. This was hard to see at distance but obvious up close. Debug views:  (one of each variant in front of the camera), .
 - **Bug fixed:** placement spacing was effectively doubled, so only 181 far trees and 375 understory were actually placed (not 650 and 700). Now 650 and 1000.
 
+## Round 3 (Designer blocker)
+- Impostors dissolve out between 8 and 5 m from the camera, with a screen-space dither, so none can fill the frame as a flat blob (shot 02 had one about 1.5 m from the camera). A small alpha dither also softens alpha-test stair-steps.
+
+![shot 02](step2/shot02_after.jpg)
+
 ## Before / after
 ### rim (cam `8,1.7,8 → 30,3,25`)
 ![before](step2/rim_before.jpg)

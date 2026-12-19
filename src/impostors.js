@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, texture, uv, vec2, vec3, vec4, float, mix, smoothstep, floor, mod, positionLocal,
-  sin, instanceIndex, hash, positionWorld, cameraPosition,
+  sin, instanceIndex, hash, positionWorld, cameraPosition, screenCoordinate, step,
 } from 'three/tsl';
 import { wind } from './wind.js';
 import { heightAt, streamDist, WORLD } from './terrain.js';
@@ -149,7 +149,13 @@ function impostorMaterial(atlas, rows) {
   const isTop = view.greaterThan(2.5);
   const fade = isTop.select(smoothstep(0.35, 0.6, elev), smoothstep(0.8, 0.55, elev));
   m.colorNode = s.rgb.mul(rim).mul(mix(vec3(0.85, 0.92, 0.85), vec3(1.08, 1.04, 0.95), h));
-  m.opacityNode = s.a.mul(fade);
+  // near fade (Designer #17): impostors dissolve out between 8 and 5 m from the camera,
+  // screen-space dithered, so one can never fill the frame as a flat blob. The same
+  // dither softens the alpha-test stair-steps at mid distance.
+  const dither = hash(screenCoordinate.x.add(screenCoordinate.y.mul(4099)));
+  const camDist = cameraPosition.sub(positionWorld).length();
+  const near = step(dither, smoothstep(5, 8, camDist));
+  m.opacityNode = s.a.add(dither.sub(0.5).mul(0.08)).mul(fade).mul(near);
   m.alphaTest = 0.5;
   m.roughness = 0.85;
   m.aoNode = isTop.select(float(0.8), mix(float(0.35), float(1), smoothstep(0.0, 0.6, cuv.y)));   // dark base and inner crown

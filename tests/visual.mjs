@@ -60,6 +60,7 @@ fs.mkdirSync(outDir, { recursive: true });
 export function urlFor(base, name) {
   let q = `nogui&webgl&q=low&cam=${CAMERAS[name]}&${WEATHER}`;
   if (FREEZE === 'native') q += `&freeze&t=${T0}`;
+  if (process.env.VR_EXTRA) q += `&${process.env.VR_EXTRA}`;   // A/B toggles, e.g. ao=0
   return `${base}?${q}`;
 }
 

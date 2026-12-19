@@ -15,11 +15,13 @@ import { wind } from './wind.js';
 import { heightAt, streamDist, WORLD } from './terrain.js';
 import { mulberry32 } from './noise.js';
 
-const VIEWS = 3, COLS = 8, CELL_W = 256, CELL_H = 384;
+// 3 side views for the star + 1 top view for the crown card seen from above
+const IMPDEBUG = new URLSearchParams(location.search).has('impdebug');
+const VIEWS = 3, CELLS = 4, TOP = 3, COLS = 8, CELL_W = 256, CELL_H = 384, CROWN_Y = 0.62;
 
 /** Bake all variants into one atlas. Returns per-variant quad sizes (in units of tree height). */
 export async function bakeImpostors(renderer, variants) {
-  const cells = variants.length * VIEWS;
+  const cells = variants.length * CELLS;
   const rows = Math.ceil(cells / COLS);
   const rt = new THREE.RenderTarget(COLS * CELL_W, rows * CELL_H, { samples: 0 });
   rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
@@ -39,6 +41,13 @@ export async function bakeImpostors(renderer, variants) {
   renderer.autoClear = false;
 
   const info = [];
+  const drawCell = (idx) => {
+    const col = idx % COLS, row = Math.floor(idx / COLS);
+    rt.viewport.set(col * CELL_W, row * CELL_H, CELL_W, CELL_H);
+    rt.scissor.set(col * CELL_W, row * CELL_H, CELL_W, CELL_H);
+    rt.scissorTest = true;
+    renderer.render(scene, cam);
+  };
   variants.forEach((v, vi) => {
     const box = new THREE.Box3();
     for (const p of [v.branches, v.leaves]) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
@@ -57,13 +66,16 @@ export async function bakeImpostors(renderer, variants) {
       cam.position.set(Math.sin(a) * 100, cy, Math.cos(a) * 100);
       cam.lookAt(0, cy, 0);
       cam.updateProjectionMatrix();
-      const idx = vi * VIEWS + k;
-      const col = idx % COLS, row = Math.floor(idx / COLS);
-      rt.viewport.set(col * CELL_W, row * CELL_H, CELL_W, CELL_H);
-      rt.scissor.set(col * CELL_W, row * CELL_H, CELL_W, CELL_H);
-      rt.scissorTest = true;
-      renderer.render(scene, cam);
+      drawCell(vi * CELLS + k);
     }
+    // top view: looking down, screen right = +x, screen up = -z; square crown in a 2:3 cell
+    cam.left = -halfW; cam.right = halfW; cam.top = halfW * CELL_H / CELL_W; cam.bottom = -cam.top;
+    cam.up.set(0, 0, -1);
+    cam.position.set(0, 100, 0);
+    cam.lookAt(0, 0, 0);
+    cam.updateProjectionMatrix();
+    drawCell(vi * CELLS + TOP);
+    cam.up.set(0, 1, 0);
     meshes.forEach((m) => scene.remove(m));
   });
   rt.scissorTest = false;
@@ -94,6 +106,16 @@ function starGeometry() {
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);   // front
     idx.push(base, base + 2, base + 1, base, base + 3, base + 2);   // back (same normals)
   }
+  // horizontal crown card (seen from above), matching the top-view bake
+  const base = pos.length / 3;
+  const vspan = CELL_W / CELL_H;                     // the square crown fills this much of the cell height
+  for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+    pos.push(a - 0.5, CROWN_Y, b - 0.5);
+    nor.push(0, 1, 0);
+    uvs.push(a, 0.5 - (b - 0.5) * vspan);
+    view.push(TOP);
+  }
+  idx.push(base, base + 2, base + 1, base, base + 3, base + 2, base, base + 1, base + 2, base, base + 2, base + 3);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -107,20 +129,25 @@ function impostorMaterial(atlas, rows) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.FrontSide });
   const iVar = attribute('iVar', 'float');
   const view = attribute('view', 'float');
-  const cell = iVar.mul(VIEWS).add(view);
+  const cell = iVar.mul(CELLS).add(view);
   const col = mod(cell, COLS), row = floor(cell.div(COLS));
   const cuv = uv();
-  const auv = vec2(col.add(cuv.x).div(COLS), row.add(cuv.y).div(rows));
+  // render targets come out v-flipped relative to the viewport rows (cells stay in place)
+  const auv = vec2(col.add(cuv.x).div(COLS), row.add(float(1).sub(cuv.y)).div(rows));
   const s = texture(atlas.texture, auv);
   const h = hash(instanceIndex.add(331));
   // far rows read darker and slightly cooler (D2 "dark rim"), per-instance hue variation
   const dist = positionWorld.xz.sub(cameraPosition.xz).length();
-  const rim = mix(float(1), float(0.72), smoothstep(30, 70, dist));
+  const rim = mix(float(1), float(0.55), smoothstep(30, 70, dist));
+  // seen from above, the star dissolves into the horizontal crown card
+  const elev = cameraPosition.sub(positionWorld).normalize().y;
+  const isTop = view.greaterThan(2.5);
+  const fade = isTop.select(smoothstep(0.35, 0.6, elev), smoothstep(0.8, 0.55, elev));
   m.colorNode = s.rgb.mul(rim).mul(mix(vec3(0.85, 0.92, 0.85), vec3(1.08, 1.04, 0.95), h));
-  m.opacityNode = s.a;
-  m.alphaTest = 0.4;
+  m.opacityNode = s.a.mul(fade);
+  m.alphaTest = 0.5;
   m.roughness = 0.85;
-  m.aoNode = mix(float(0.35), float(1), smoothstep(0.0, 0.6, cuv.y));   // dark base and inner crown
+  m.aoNode = isTop.select(float(0.8), mix(float(0.35), float(1), smoothstep(0.0, 0.6, cuv.y)));   // dark base and inner crown
   // slow whole-tree sway, top only
   m.positionNode = Fn(() => {
     const p = positionLocal;
@@ -143,7 +170,8 @@ export function createFarForest({ atlas, variants, placed, avoid = [] }) {
   group.name = 'impostors';
   const trees = variants.map((v, i) => ({ v, i })).filter((x) => !x.v.spec.bush);
   const smalls = variants.map((v, i) => ({ v, i })).filter((x) => x.v.spec.bush || x.v.spec.preset === 'Oak Medium');   // no autumn aspens in the understory
-  const taken = placed.map((p) => ({ x: p.x, z: p.z, r: p.bush ? 1.5 : 3.5 }));
+  // r = half the minimum centre distance (two items need r1 + r2 between centres)
+  const taken = placed.map((p) => ({ x: p.x, z: p.z, r: p.bush ? 1.0 : 2.0 }));
   const free = (x, z, r) => {
     if (Math.abs(x) > WORLD / 2 - 2 || Math.abs(z) > WORLD / 2 - 2) return false;
     for (const t of taken) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (t.r + r) ** 2) return false;
@@ -153,6 +181,10 @@ export function createFarForest({ atlas, variants, placed, avoid = [] }) {
 
   const build = (n, rMin, rMax, pool, sizeOf, spacing, streamGap) => {
     const items = [];
+    if (IMPDEBUG) {   // ?impdebug: one 4 m impostor per variant in a row in front of the default camera
+      if (pool === trees) variants.forEach((v, vi) => items.push({ x: -10 + vi * 1.45, z: 9, height: 4, vi, rot: 0 }));
+      n = 0;
+    }
     for (let i = 0; i < n * 30 && items.length < n; i++) {
       const a = rand() * Math.PI * 2;
       const r = Math.sqrt(rMin * rMin + rand() * (rMax * rMax - rMin * rMin));
@@ -186,7 +218,8 @@ export function createFarForest({ atlas, variants, placed, avoid = [] }) {
     return items.length;
   };
 
-  const far = build(650, 30, 74, trees, (v) => v.spec.h[0] + rand() * (v.spec.h[1] - v.spec.h[0]), 2.8, 6.5);
-  const under = build(700, 14, 40, smalls, (v) => (v.spec.bush ? 1.6 + rand() * 1.8 : 2.5 + rand() * 2.5), 1.3, 4.5);
+  const far = build(650, 34, 74, trees, (v) => v.spec.h[0] + rand() * (v.spec.h[1] - v.spec.h[0]), 1.6, 6.5);
+  const under = build(1000, 14, 40, smalls, (v) => (v.spec.bush ? 2.2 + rand() * 1.8 : 2.5 + rand() * 2.5), 0.6, 4.5);
+  console.info(`impostors: far ${far}, understory ${under}`);
   return { group, far, under };
 }

@@ -91,6 +91,13 @@ async function init() {
     const atlas = await bakeImpostors(renderer, variants);
     far = createFarForest({ atlas, variants, placed, avoid: props.avoid });
     scene.add(far.group);
+    if (params.has('impatlas')) {   // debug: expose the baked atlas as a PNG data URL
+      const { rt } = atlas, px = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, rt.width, rt.height);
+      const c = document.createElement('canvas'); c.width = rt.width; c.height = rt.height;
+      const id = c.getContext('2d').createImageData(rt.width, rt.height);
+      for (let i = 0; i < px.length; i++) id.data[i] = Math.min(255, Math.pow(px[i] / 255, 1 / 2.2) * 255 * (i % 4 === 3 ? 0 : 1) + (i % 4 === 3 ? 255 : 0));
+      c.getContext('2d').putImageData(id, 0, 0); window.__atlas = c.toDataURL();
+    }
   }
   // canopy sky-occlusion (Step 1 / gap D1): ground under crowns sees less overcast sky
   const occluded = new Set();

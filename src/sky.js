@@ -58,7 +58,7 @@ export function setupSky(scene) {
   const dist = positionView.z.negate();
   const hf = exp(positionWorld.y.sub(1.0).max(0).mul(atmosphere.heightFalloff).negate());
   // + extra density past 40 m so the far forest rows step back into the rain (D2 rim)
-  const optical = dist.mul(atmosphere.fogDensity).add(dist.sub(40).max(0).mul(0.006)).mul(hf);
+  const optical = dist.mul(atmosphere.fogDensity).add(dist.sub(40).max(0).mul(0.003)).mul(hf);
   const factor = float(1).sub(exp(optical.negate())).clamp(0, 0.97);
   scene.fogNode = fog(atmosphere.fogColor.mul(float(1).add(weather.flash.mul(2.5))), factor);
 

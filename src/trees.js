@@ -204,5 +204,5 @@ export function createForest(onProgress) {
   }
   onProgress?.(`${placed.length} trees placed`);
   const bark = variants.find((v) => v.spec.preset === 'Oak Large').srcBark;
-  return { group, placed, bark };
+  return { group, placed, bark, variants };
 }

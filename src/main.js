@@ -5,6 +5,7 @@ import { wind } from './wind.js';
 import { weather } from './weather.js';
 import { createTerrain, heightAt } from './terrain.js';
 import { createForest } from './trees.js';
+import { bakeImpostors, createFarForest } from './impostors.js';
 import { createGrass } from './grass.js';
 import { createProps } from './props.js';
 import { Rain } from './rain.js';
@@ -24,7 +25,7 @@ function stripMrt(scene) {
 }
 const $bar = document.getElementById('bar');
 let step = 0;
-const TOTAL = 9;
+const TOTAL = 10;
 const progress = async (msg) => {
   step++;
   $status.textContent = msg;
@@ -65,7 +66,7 @@ async function init() {
   lights.sun.shadow.mapSize.set(Q.shadow, Q.shadow);
   await progress('growing trees (ez-tree)…');
 
-  const { group: forest, placed, bark } = createForest();
+  const { group: forest, placed, bark, variants } = createForest();
   scene.add(forest);
   setCanopy(placed);
   await progress('placing Blender props…');
@@ -83,9 +84,17 @@ async function init() {
   const avoid = [...props.avoid, ...placed.map((t) => ({ x: t.x, z: t.z, r: t.bush ? 0.6 : 0.9 }))];
   const grass = createGrass({ count: Q.grass, avoid });
   scene.add(grass.group);
+  await progress('baking far forest…');
+  // Step 2 / gap D2: far ring + understory of impostors (?noimp to compare)
+  let far = null;
+  if (!params.has('noimp')) {
+    const atlas = await bakeImpostors(renderer, variants);
+    far = createFarForest({ atlas, variants, placed, avoid: props.avoid });
+    scene.add(far.group);
+  }
   // canopy sky-occlusion (Step 1 / gap D1): ground under crowns sees less overcast sky
   const occluded = new Set();
-  for (const root of [terrain, grass.group, props.group]) root.traverse((o) => {
+  for (const root of [terrain, grass.group, props.group, ...(far ? [far.group] : [])]) root.traverse((o) => {
     const m = o.material;
     if (!m?.isNodeMaterial || occluded.has(m)) return;
     occluded.add(m);

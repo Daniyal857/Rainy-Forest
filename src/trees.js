@@ -3,11 +3,12 @@ import { loadTexture } from './textures.js';
 import {
   Fn, float, vec2, vec3, vec4, uv, texture, positionLocal, modelWorldMatrix, modelWorldMatrixInverse,
   normalMap, mix, smoothstep, mx_noise_float, positionWorld, normalWorld, hash, sin, uniform, dot,
-  normalLocal, vertexIndex, attribute, varying, color,
+  normalLocal, vertexIndex, attribute, varying, color, cameraPosition,
 } from 'three/tsl';
 import { Tree, TreePreset } from '@dgreenheck/ez-tree';
 import { wind, gust, flutter } from './wind.js';
 import { weather, wetSurface } from './weather.js';
+import { atmosphere } from './sky.js';
 import { heightAt, streamDist } from './terrain.js';
 import { mulberry32 } from './noise.js';
 
@@ -67,9 +68,16 @@ function barkMaterial(src, H, bush) {
   const hN = positionLocal.y.div(H);
   const n = mx_noise_float(positionLocal.mul(vec3(0.35, 0.12, 0.35))).mul(0.5).add(0.5);
   const side = normalWorld.dot(vec3(-0.5, 0.25, -0.8).normalize()).mul(0.5).add(0.5);
-  const moss = bush ? float(0) : smoothstep(0.45, 0.7, n.mul(side).add(smoothstep(0.35, 0.0, hN).mul(0.45)));
+  // Step 3 (GAP_REVIEW §3.4): a solid moss band at the base (~0-1.5 m on a 17 m tree) +
+  // windward/north streaks higher up, broken up by noise
+  const baseBand = smoothstep(0.11, 0.03, hN).mul(n.mul(0.5).add(0.6));
+  const moss = bush ? float(0) : smoothstep(0.45, 0.7, n.mul(side).add(smoothstep(0.35, 0.0, hN).mul(0.45))).max(baseBand.clamp(0, 1));
   const mossCol = texture(mossSet.albedo, tuv.mul(2.3)).rgb.mul(0.9);
   albedo = mix(albedo, mossCol, moss);
+  // pale grey-green lichen patches on the upper trunk
+  const lich = mx_noise_float(positionLocal.mul(vec3(1.3, 0.6, 1.3)).add(7.1)).mul(0.5).add(0.5);
+  const lichen = bush ? float(0) : smoothstep(0.68, 0.74, lich).mul(smoothstep(0.08, 0.2, hN)).mul(moss.oneMinus()).mul(0.7);
+  albedo = mix(albedo, vec3(0.28, 0.31, 0.24), lichen);
   rough = mix(rough, float(0.95), moss);
   // rain streaks: water running down the bark is uneven
   const streak = mx_noise_float(vec3(positionLocal.x.mul(2), positionLocal.y.mul(0.08), positionLocal.z.mul(2))).mul(0.5).add(0.5);
@@ -83,7 +91,7 @@ function barkMaterial(src, H, bush) {
   return m;
 }
 
-function leafMaterial(src, H, bush) {
+function leafMaterial(src, H, bush, crown) {
   const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, transparent: false });
   m.specularIntensity = 0.35;
   const tex = texture(src.map);
@@ -93,7 +101,13 @@ function leafMaterial(src, H, bush) {
   const heightK = varying(positionLocal.y.div(H).clamp(0, 1));
   const tint = color(src.color);
   let albedo = tex.rgb.mul(tint).mul(mix(vec3(0.75, 0.82, 0.7), vec3(1.15, 1.1, 0.9), card));
-  albedo = albedo.mul(mix(float(0.55), float(1.0), inner.mul(0.6).add(heightK.mul(0.4))));
+  albedo = albedo.mul(mix(float(0.8), float(1.0), inner.mul(0.6).add(heightK.mul(0.4))));
+  // Step 3 crown occlusion (GAP_REVIEW §3.1): how deep inside the crown volume a leaf sits.
+  // shell = 1 on the crown surface, 0 at its centre; the underside is darker too.
+  const rel = positionLocal.sub(vec3(crown.c.x, crown.c.y, crown.c.z)).div(vec3(crown.h.x, crown.h.y, crown.h.z));
+  const shell = varying(rel.length().clamp(0, 1));
+  const under = varying(smoothstep(-1.0, 0.2, rel.y));
+  const crownAO = mix(float(0.22), float(1.0), smoothstep(0.3, 0.95, shell)).mul(mix(float(0.55), float(1), under));
   const wet = wetSurface(albedo, float(0.55), float(0.35));
   m.colorNode = wet.albedo;
   m.roughnessNode = wet.roughness.max(0.48);
@@ -103,8 +117,14 @@ function leafMaterial(src, H, bush) {
   // fake translucency: light leaking through backlit leaves
   // + sky light on the outer shell of the crown: Step 1 lowered the IBL to 0.6 for the
   // ground; outer leaves see open sky and should stay lit (Designer: 08 lit leaves 22-32)
-  const outerSky = vec3(0.5, 0.54, 0.58).mul(inner.pow(1.5)).mul(heightK.mul(0.5).add(0.5)).mul(0.35);
-  m.emissiveNode = albedo.mul(vec3(0.9, 1.0, 0.6).mul(0.08).mul(heightK.add(0.3)).add(outerSky));
+  m.aoNode = crownAO;
+  // sky light on the outer shell (Step 1) + translucency: looking up/through the crown
+  // toward the bright sky, thin leaves glow yellow-green (P6); deep inside they don't
+  const sky = atmosphere.skyIrradiance;
+  const outerSky = sky.mul(smoothstep(0.5, 1.0, shell)).mul(heightK.mul(0.5).add(0.5)).mul(0.3);
+  const lookUp = smoothstep(-0.1, 0.6, positionWorld.sub(cameraPosition).normalize().y);
+  const trans = sky.mul(vec3(0.85, 1.0, 0.45)).mul(lookUp.mul(0.75).add(0.1)).mul(shell.pow(0.7)).mul(0.6);
+  m.emissiveNode = albedo.mul(outerSky.add(trans).mul(weather.flash.mul(2).add(1)));
   return m;
 }
 
@@ -131,6 +151,8 @@ function buildVariant(spec, seed) {
   const t = new Tree();
   t.options.copy(TreePreset[spec.preset]);
   t.options.seed = seed;
+  // Step 3: denser-looking crowns at the same card count (bigger cards hide the bare ribs)
+  if (!spec.bush) t.options.leaves.size *= 1.3;
   t.generate();
   const bGeo = t.branchesMesh.geometry;
   const lGeo = t.leavesMesh.geometry;
@@ -138,10 +160,12 @@ function buildVariant(spec, seed) {
   lGeo.computeBoundingBox();
   const top = Math.max(bGeo.boundingBox.max.y, lGeo.boundingBox.max.y);
   sphericalLeafNormals(lGeo);
+  const lb = lGeo.boundingBox;
+  const crown = { c: lb.getCenter(new THREE.Vector3()), h: lb.getSize(new THREE.Vector3()).multiplyScalar(0.5).max(new THREE.Vector3(1e-3, 1e-3, 1e-3)) };
   return {
     spec, H: top, srcBark: t.branchesMesh.material,
     branches: { geo: bGeo, mat: barkMaterial(t.branchesMesh.material, top, spec.bush) },
-    leaves: { geo: lGeo, mat: leafMaterial(t.leavesMesh.material, top, spec.bush) },
+    leaves: { geo: lGeo, mat: leafMaterial(t.leavesMesh.material, top, spec.bush, crown) },
   };
 }
 

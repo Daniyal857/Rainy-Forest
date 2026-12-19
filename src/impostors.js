@@ -155,7 +155,7 @@ function impostorMaterial(atlas, rows) {
   const dither = hash(screenCoordinate.x.add(screenCoordinate.y.mul(4099)));
   const camDist = cameraPosition.sub(positionWorld).length();
   const near = step(dither, smoothstep(5, 8, camDist));
-  m.opacityNode = s.a.add(dither.sub(0.5).mul(0.08)).mul(fade).mul(near);
+  m.opacityNode = s.a.mul(fade).mul(near);   // edge dither removed: it speckled against the sky (Designer)
   m.alphaTest = 0.5;
   m.roughness = 0.85;
   m.aoNode = isTop.select(float(0.8), mix(float(0.35), float(1), smoothstep(0.0, 0.6, cuv.y)));   // dark base and inner crown

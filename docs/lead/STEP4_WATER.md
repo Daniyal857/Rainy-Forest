@@ -91,3 +91,12 @@ WebGPU `q=high`, after, with SSR on and with `?ssr=0`:
 
 ![puddles r2](step4/05_r2_webgpu.jpg)
 ![03 r2](step4/03_r2_webgpu.jpg)
+
+## Review round 1 (QA)
+
+**Blocker: the flow reversed 35 times along the stream, with currents colliding in the clearing.**
+- Cause: the water level follows the bed, so it isn't monotonic, and the flow sign came from its local slope.
+- Fix: one downstream direction (−z) everywhere. Speed now comes from the level's drop toward −z: riffles run up to about 0.6 m/s and the pools where the level rises run about 0.16 m/s. The seams are gone.
+- A fully monotonic level, i.e. a running minimum, would leave the upstream half of the stream dry because the bed rises again past the clearing. That needs the bed carved monotonic in `heightAt`, which is a follow-up.
+
+**Minor:** the silt noise now runs only on sand-bed pixels.

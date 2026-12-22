@@ -156,14 +156,18 @@ export function createTerrain({ mossStamps = [] } = {}) {
     if (sd < 9) {
       // flow: along the stream tangent, downhill on the water level; fastest on
       // the centreline and where the level drops steeply
+      // one downstream direction (-z) everywhere: the level follows the bed and
+      // isn't monotonic, and a downhill sign flipped the flow 35x along the
+      // stream, with currents colliding in the clearing (QA #19). Where the level
+      // drops toward -z the water runs faster (riffles); where it rises the
+      // water is slow (pools).
       const dz = 0.5;
-      const slope = (waterLevel(z + dz) - waterLevel(z - dz)) / (2 * dz);
+      const drop = (waterLevel(z + dz) - waterLevel(z - dz)) / (2 * dz);
       const tx = (streamX(z + dz) - streamX(z - dz)) / (2 * dz);
-      const sgn = slope > 0 ? -1 : 1;                 // move toward lower water
       const k = Math.hypot(tx, 1);
-      const speed = (0.18 + Math.min(Math.abs(slope), 0.12) * 4) * Math.max(0.25, 1 - (sd / 4) ** 2);
-      wat[i * 3 + 1] = (tx / k) * sgn * speed;
-      wat[i * 3 + 2] = (1 / k) * sgn * speed;
+      const speed = (0.16 + Math.min(Math.max(drop, 0), 0.12) * 4) * Math.max(0.25, 1 - (sd / 4) ** 2);
+      wat[i * 3 + 1] = -(tx / k) * speed;
+      wat[i * 3 + 2] = -(1 / k) * speed;
     }
   }
   geo.setAttribute('water', new THREE.BufferAttribute(wat, 3));
@@ -206,7 +210,11 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const kS = bS.div(bSum), kM = bM.div(bSum), kG = bG.div(bSum), kF = bF.div(bSum);
 
   // silt (smooth, grey-brown) and leaf drifts (forest-floor texture) in the bed
-  const bedN = mx_noise_float(vec3(wp.x.mul(0.32), 1.7, wp.z.mul(0.32))).mul(0.5).add(0.5);
+  const bedN = Fn(() => {   // only bed pixels pay for the silt noise (QA #19)
+    const n = float(0.5).toVar();
+    If(w.x.greaterThan(0.001), () => { n.assign(mx_noise_float(vec3(wp.x.mul(0.32), 1.7, wp.z.mul(0.32))).mul(0.5).add(0.5)); });
+    return n;
+  })();
   const silt = smoothstep(0.55, 0.7, bedN).mul(kS);
   const litter = smoothstep(0.3, 0.6, S.data.r.add(bedN.mul(0.5)).sub(0.35)).oneMinus().mul(kS).mul(0.4);
   const sAlb = mix(mix(S.albedo, vec3(0.055, 0.05, 0.042), silt), F.albedo.mul(0.8), litter);

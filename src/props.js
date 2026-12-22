@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { wind, gust, flutter } from './wind.js';
 import { weather, wetSurface } from './weather.js';
-import { heightAt, streamDist, splatAt } from './terrain.js';
+import { heightAt, streamDist, splatAt, waterDepth } from './terrain.js';
 import { mulberry32 } from './noise.js';
 import { loadTexture } from './textures.js';
 
@@ -191,7 +191,11 @@ export async function createProps({ trees, bark }) {
     const z = (rand() * 2 - 1) * 60;
     const x = streamOffset(z) + (rand() * 2 - 1) * (rand() < 0.7 ? 5 : 14);
     const s = 0.03 + rand() * rand() * 0.16;
-    pebbleItems[Math.floor(rand() * 6)].push({ x, y: heightAt(x, z) - s * 0.25, z, s, sy: s * 0.7, ry: rand() * 6.28, rx: rand(), rz: rand() });
+    const v = Math.floor(rand() * 6);
+    const item = { x, y: heightAt(x, z) - s * 0.25, z, s, sy: s * 0.7, ry: rand() * 6.28, rx: rand(), rz: rand() };
+    // the water is shaded on the bed, so a pebble under it would poke through:
+    // keep only those on dry or barely-wet bed (rand() calls stay in step)
+    if (waterDepth(x, z) < s * 0.3) pebbleItems[v].push(item);
   }
   const pebbleGeos = [11, 23, 37].map(pebbleGeometry);
   const pebbleMat = pebbleMaterial();

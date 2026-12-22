@@ -194,6 +194,7 @@ async function init() {
   if (params.has('wet')) { ui.autoWet = false; ui.wetness = +params.get('wet'); }
   if (params.has('fog')) { ui.fog = +params.get('fog'); atmosphere.fogDensity.value = ui.fog; }
   if (params.has('wind')) { ui.wind = +params.get('wind'); wind.strength.value = ui.wind; }
+  if (params.has('ssr')) { ui.ssr = +params.get('ssr'); post.params.ssr.value = ui.ssr; }
   const stats = document.getElementById('stats');
   stats.textContent = `${placed.length} trees · ${grass.count.toLocaleString()} grass blades · ${Q.drops.toLocaleString()} GPU raindrops`;
   document.getElementById('loader').classList.add('hidden');

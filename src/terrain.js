@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, texture, positionWorld, attribute, varying, mix, smoothstep, max,
   mx_noise_float, floor, fract, sin, exp, hash, normalize, cameraViewMatrix, normalWorldGeometry, uniform,
-  mrt, length, dot, cos, Loop, output, dFdx, dFdy, step,
+  mrt, length, dot, cos, Loop, output, dFdx, dFdy, step, mx_noise_vec3, abs,
 } from 'three/tsl';
 import { fbm2, simplex2, smoothstep as ss } from './noise.js';
 import { weather, wetSurface } from './weather.js';
@@ -25,6 +25,12 @@ export function heightAt(x, z) {
   h -= 0.07 * ss(0.45, 0.8, pud) * (1 - ss(2.5, 6, d));
   return h;
 }
+
+// Stream water (Step 4): the surface sits WATER_DEPTH above the bed centreline,
+// so the depth at any point is analytic: waterLevel(z) - heightAt(x, z).
+export const WATER_DEPTH = 0.2;
+export const waterLevel = (z) => heightAt(streamX(z), z) + WATER_DEPTH;
+export const waterDepth = (x, z) => waterLevel(z) - heightAt(x, z);
 
 export function puddleField(x, z) {
   return fbm2(x * 0.11 + 31, z * 0.11 - 4, 3) * 0.5 + 0.5;
@@ -132,6 +138,7 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const pos = geo.attributes.position;
   const splat = new Float32Array(pos.count * 4);
   const pud = new Float32Array(pos.count);
+  const wat = new Float32Array(pos.count * 3);   // depth, flow.x, flow.z (m/s)
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     pos.setY(i, heightAt(x, z));
@@ -143,7 +150,23 @@ export function createTerrain({ mossStamps = [] } = {}) {
     const w = splatAt(x, z, boost);
     splat.set(w, i * 4);
     pud[i] = puddleField(x, z) * (1 - ss(2.2, 5.5, streamDist(x, z)));
+    // signed water depth, clamped so far-off ground doesn't waste precision
+    const sd = streamDist(x, z);
+    wat[i * 3] = sd < 9 ? Math.max(-0.5, waterLevel(z) - pos.getY(i)) : -0.5;
+    if (sd < 9) {
+      // flow: along the stream tangent, downhill on the water level; fastest on
+      // the centreline and where the level drops steeply
+      const dz = 0.5;
+      const slope = (waterLevel(z + dz) - waterLevel(z - dz)) / (2 * dz);
+      const tx = (streamX(z + dz) - streamX(z - dz)) / (2 * dz);
+      const sgn = slope > 0 ? -1 : 1;                 // move toward lower water
+      const k = Math.hypot(tx, 1);
+      const speed = (0.18 + Math.min(Math.abs(slope), 0.12) * 4) * Math.max(0.25, 1 - (sd / 4) ** 2);
+      wat[i * 3 + 1] = (tx / k) * sgn * speed;
+      wat[i * 3 + 2] = (1 / k) * sgn * speed;
+    }
   }
+  geo.setAttribute('water', new THREE.BufferAttribute(wat, 3));
   geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
   geo.setAttribute('puddle', new THREE.BufferAttribute(pud, 1));
   geo.computeVertexNormals();
@@ -158,7 +181,10 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const puddleAttr = attribute('puddle', 'float');
 
   const S = sampleSet(sets.sand, uvW, 0.22, { maxRot: 0.35 }); // keep wind-ripple direction
-  S.albedo = S.albedo.mul(vec3(0.62, 0.56, 0.5));
+  // D5: a forest creek bed, not a beach: darker wet sand (x0.65), with silt
+  // patches and drifted leaf litter in the low spots (below)
+  S.albedo = S.albedo.mul(vec3(0.62, 0.56, 0.5).mul(0.65));
+  S.normal = vec3(S.normal.xy.mul(0.5), S.normal.z);   // fainter dune ripples
   const M = sampleSet(sets.moss, uvW, 0.35);
   const F = sampleSet(sets.forest, uvW, 0.45); // ~2.2 m tile: 6-14 cm leaves
   // grass soil: forest floor texture re-tinted green-brown at a different scale
@@ -179,7 +205,12 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const bSum = bS.add(bM).add(bG).add(bF).add(1e-4);
   const kS = bS.div(bSum), kM = bM.div(bSum), kG = bG.div(bSum), kF = bF.div(bSum);
 
-  let albedo = S.albedo.mul(kS).add(M.albedo.mul(kM)).add(gAlb.mul(kG)).add(F.albedo.mul(kF));
+  // silt (smooth, grey-brown) and leaf drifts (forest-floor texture) in the bed
+  const bedN = mx_noise_float(vec3(wp.x.mul(0.32), 1.7, wp.z.mul(0.32))).mul(0.5).add(0.5);
+  const silt = smoothstep(0.55, 0.7, bedN).mul(kS);
+  const litter = smoothstep(0.3, 0.6, S.data.r.add(bedN.mul(0.5)).sub(0.25)).oneMinus().mul(kS).mul(0.4);
+  const sAlb = mix(mix(S.albedo, vec3(0.055, 0.05, 0.042), silt), F.albedo.mul(0.8), litter);
+  let albedo = sAlb.mul(kS).add(M.albedo.mul(kM)).add(gAlb.mul(kG)).add(F.albedo.mul(kF));
   albedo = albedo.mul(mix(float(0.82), float(1.12), variation));
   const tn = S.normal.mul(kS).add(M.normal.mul(kM)).add(G.normal.mul(kG)).add(F.normal.mul(kF));
   const rough0 = S.data.g.mul(kS).add(M.data.g.mul(kM)).add(G.data.g.mul(kG)).add(F.data.g.mul(kF));
@@ -205,7 +236,45 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const shallowBed = bedSat.mul(vec3(0.52, 0.56, 0.58));
   const deepBed = bedSat.mul(0.12).add(vec3(0.03, 0.034, 0.036));
   const bed = mix(wet.albedo, mix(shallowBed, deepBed, deep), puddle);
-  const rough = mix(wet.roughness, float(0.04), puddle);
+  let rough = mix(wet.roughness, float(0.04), puddle);
+
+  // ---------------------------------------------------------------- stream water (Step 4)
+  // Depth is analytic (CPU attribute); the edge follows the texture height so
+  // the waterline hugs pebbles and ripples instead of the 0.5 m vertex grid.
+  const waterAttr = attribute('water', 'vec3');
+  const wDepth = waterAttr.x.add(hBlend.sub(0.5).mul(0.04));
+  const wMask = smoothstep(0.0, 0.015, wDepth);
+  const flow = waterAttr.yz;
+  // flow-mapped waves (Vlachos 2010): two phases half a cycle apart, crossfaded
+  // by a triangle wave; a noise offset on the phase hides the pulse
+  const CYCLE = 1.8;
+  const pw = vec2(wp.x, wp.z);
+  const jitter = mx_noise_float(vec3(wp.x.mul(0.35), 7.0, wp.z.mul(0.35))).mul(0.6);
+  const ph0 = fract(weather.time.div(CYCLE).add(jitter));
+  const ph1 = fract(ph0.add(0.5));
+  const wgt = abs(ph0.sub(0.5)).mul(2);
+  const wavesAt = (ph, o) => {
+    const q = pw.sub(flow.mul(ph.mul(CYCLE))).add(o);
+    const a = mx_noise_vec3(vec3(q.x.mul(1.4), q.y.mul(1.4), 3.1)).xy;
+    const b = mx_noise_vec3(vec3(q.x.mul(3.1), q.y.mul(3.1), 9.7)).xy.mul(0.3);
+    const f = mx_noise_float(vec3(q.x.mul(2.2), q.y.mul(2.2), 5.3));
+    return vec3(a.add(b), f);
+  };
+  const wv = mix(wavesAt(ph0, vec2(0)), wavesAt(ph1, vec2(3.7, 1.9)), wgt);
+  const speed = length(flow);
+  const waveAmp = speed.mul(0.14).add(0.025);
+  // foam: thin water over the bed's high spots and the shoreline, broken up by
+  // the same advected noise so it drifts with the current
+  const wShore = smoothstep(0.0, 0.045, wDepth).oneMinus();
+  const foam = smoothstep(0.5, 0.9, wShore.mul(wv.z.mul(0.8).add(0.7))).mul(wMask).mul(0.8);
+  // Beer-Lambert tannin: blue absorbed most; in-scatter toward dark tea
+  const wd = wDepth.max(0);
+  const tans = exp(vec3(0.9, 2.0, 4.0).mul(wd.mul(-2)));
+  const deepCol = vec3(0.02, 0.012, 0.005);
+  const waterCol = mix(deepCol, mix(bedSat, vec3(dot(bedSat, vec3(0.33))), 0.4).mul(0.32), tans);
+  const wCol = mix(waterCol, vec3(0.2, 0.2, 0.19), foam);
+  const wRough = mix(float(0.03), float(0.5), foam);
+  rough = mix(rough, wRough, wMask);
 
   // normals: texture detail flattened by water film (and under standing water)
   const rip = rainRipples(uvW.mul(1.6), weather.time, weather.rain);
@@ -220,21 +289,24 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const nW = toW(nTS);
   // water surface: flat, plus ripple rings
   const nWater = toW(vec3(rip.x.mul(0.9), rip.y.mul(0.9), 1));
+  // stream surface: flow waves (world xz -> tangent x, -z) + rain rings
+  const nStream = toW(vec3(wv.x.mul(waveAmp).add(rip.x.mul(0.7)), wv.y.mul(waveAmp).negate().add(rip.y.mul(0.7)), 1));
   const toView = (n) => cameraViewMatrix.mul(vec4(n, 0)).xyz.normalize();
 
-  mat.colorNode = bed;
+  mat.colorNode = mix(bed, wCol, wMask);
   mat.roughnessNode = rough;
   mat.metalnessNode = float(0);
-  mat.aoNode = mix(ao, float(1), puddle.mul(0.5)).mul(0.7).add(0.3);
-  mat.normalNode = toView(normalize(mix(nW, nWater, puddle)));
+  mat.aoNode = mix(mix(ao, float(1), puddle.mul(0.5)).mul(0.7).add(0.3), float(1), wMask);
+  mat.normalNode = toView(normalize(mix(mix(nW, nWater, puddle), nStream, wMask)));
   // tell the SSR pass where it should reflect (puddles + glossy wet film);
   // the scene MRT already writes normalView (= normalNode) for SSR
   mat.mrtNode = mrt({
     output,
-    metalrough: vec2(puddle.mul(0.9).add(wet.film.mul(shore).mul(0.25)), rough),
+    metalrough: vec2(mix(puddle.mul(0.9).add(wet.film.mul(shore).mul(0.25)), foam.oneMinus().mul(0.3), wMask), rough),
   });
 
   const dbg = new URLSearchParams(location.search).get('dbg');
+  if (dbg === 'water') { mat.colorNode = vec3(0); mat.emissiveNode = vec3(wMask, foam, speed); }
   if (dbg === 'puddle') { mat.colorNode = vec3(0); mat.emissiveNode = vec3(puddle, shore, kS); }
   if (dbg === 'tiles') { mat.colorNode = vec3(0); mat.emissiveNode = albedo; }
   if (dbg === 'normal') { mat.colorNode = vec3(0); mat.emissiveNode = nW.mul(0.5).add(0.5); }

@@ -66,7 +66,7 @@ export function setupSky(scene) {
   // surface: the tree wall spans 30-70 m of depth, and per-surface bands
   // averaged out within every pixel column (Designer #20 measured <=1/255)
   const toFrag = vec2(positionWorld.x.sub(cameraPosition.x), positionWorld.z.sub(cameraPosition.z));
-  const wxz = vec2(cameraPosition.x, cameraPosition.z).add(toFrag.normalize().mul(30));
+  const wxz = vec2(cameraPosition.x, cameraPosition.z).add(toFrag.add(vec2(1e-4, 0)).normalize().mul(30));
   const wd = vec2(wind.direction.x, wind.direction.y);
   const along = dot(wxz, wd), across = dot(wxz, vec2(wd.y.negate(), wd.x));
   const tR = atmosphere.curtainPhase;

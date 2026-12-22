@@ -51,3 +51,13 @@ Note: the 02 "after" frame was taken before the drips were added. The curtains a
 ![08 r2](step5/08_r2.jpg)
 ![02 t30](step5/02_r2_t30.jpg)
 ![02 t36](step5/02_r2_t36.jpg)
+
+## Final round
+
+- **Designer: APPROVE.**
+  - Shot 08: streaks now read across the shrub wall, the lower crown and the trunk.
+  - Curtains: these belong to the downpour shots. On the shot 10 camera at rain 1.0 (`?cam=3,3.5,-14,3,0.5,4`), the column-mean change between t = 30 and t = 36 is up to 9.8/255. In the shot 02 drizzle (rain 0.35) they stay subtle, which is intended.
+- **QA: APPROVE.**
+  - No change in draw calls or triangles; GPU memory +3 MB for the ground capture.
+  - Drift phase now integrated on the CPU (no jump when the wind changes).
+  - `normalize` guard added.

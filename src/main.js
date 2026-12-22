@@ -201,6 +201,7 @@ async function init() {
 
   // ---------------------------------------------------------------- loop
   let clockTime = params.has('t') ? +params.get('t') : 0, last = performance.now();
+  let curtainPhase = null;
   let fpsAcc = 0, fpsN = 0;
   const fpsEl = document.getElementById('fps');
   const center = new THREE.Vector3();
@@ -232,6 +233,10 @@ async function init() {
     weather.wetness.value = ui.wetness;
     weather.time.value = clockTime;
     wind.time.value = clockTime;
+    // rain-curtain drift phase, integrated so wind changes don't jump the bands (QA #20)
+    if (curtainPhase === null) curtainPhase = clockTime * (wind.strength.value + 0.4);
+    else curtainPhase += dt * (wind.strength.value + 0.4);
+    atmosphere.curtainPhase.value = curtainPhase;
 
     controls.update();
     // keep the camera above the ground

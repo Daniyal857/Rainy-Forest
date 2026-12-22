@@ -28,6 +28,7 @@ export const atmosphere = {
   skyHorizon: uniform(SKY_HOR.clone()),
   // mean radiance the ground/grass sees from the (brighter) IBL dome, for fake back-light
   skyIrradiance: uniform(IBL_TOP.clone().lerp(IBL_HOR, 0.5)),
+  curtainPhase: uniform(0),   // integrated on the CPU: time x (wind + 0.4)
 };
 
 export function setupSky(scene) {
@@ -68,7 +69,7 @@ export function setupSky(scene) {
   const wxz = vec2(cameraPosition.x, cameraPosition.z).add(toFrag.normalize().mul(30));
   const wd = vec2(wind.direction.x, wind.direction.y);
   const along = dot(wxz, wd), across = dot(wxz, vec2(wd.y.negate(), wd.x));
-  const tR = weather.time.mul(wind.strength.add(0.4));
+  const tR = atmosphere.curtainPhase;
   // ~15 m wavelength across the wind (2-3 bands span a frame), drifting
   // downwind at ~1.3 m/s, warped by a slower cross-wind wave (Designer #20)
   const bands = sin(along.mul(0.42).sub(tR.mul(0.55)).add(sin(across.mul(0.06).add(tR.mul(0.07))).mul(2.2)))

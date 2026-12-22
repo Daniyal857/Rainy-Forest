@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, texture, positionWorld, attribute, varying, mix, smoothstep, max,
   mx_noise_float, floor, fract, sin, exp, hash, normalize, cameraViewMatrix, normalWorldGeometry, uniform,
-  mrt, length, dot, cos, Loop, output, dFdx, dFdy, step, mx_noise_vec3, abs,
+  mrt, length, dot, cos, Loop, output, dFdx, dFdy, step, mx_noise_vec3, abs, If,
 } from 'three/tsl';
 import { fbm2, simplex2, smoothstep as ss } from './noise.js';
 import { weather, wetSurface } from './weather.js';
@@ -249,18 +249,25 @@ export function createTerrain({ mossStamps = [] } = {}) {
   // by a triangle wave; a noise offset on the phase hides the pulse
   const CYCLE = 1.8;
   const pw = vec2(wp.x, wp.z);
-  const jitter = mx_noise_float(vec3(wp.x.mul(0.35), 7.0, wp.z.mul(0.35))).mul(0.6);
-  const ph0 = fract(weather.time.div(CYCLE).add(jitter));
-  const ph1 = fract(ph0.add(0.5));
-  const wgt = abs(ph0.sub(0.5)).mul(2);
-  const wavesAt = (ph, o) => {
-    const q = pw.sub(flow.mul(ph.mul(CYCLE))).add(o);
-    const a = mx_noise_vec3(vec3(q.x.mul(1.4), q.y.mul(1.4), 3.1)).xy;
-    const b = mx_noise_vec3(vec3(q.x.mul(3.1), q.y.mul(3.1), 9.7)).xy.mul(0.3);
-    const f = mx_noise_float(vec3(q.x.mul(2.2), q.y.mul(2.2), 5.3));
-    return vec3(a.add(b), f);
-  };
-  const wv = mix(wavesAt(ph0, vec2(0)), wavesAt(ph1, vec2(3.7, 1.9)), wgt);
+  // only water pixels pay for the noise (the rest of the terrain skips it)
+  const wv = Fn(() => {
+  const w = vec3(0).toVar('waves');
+  If(wDepth.greaterThan(-0.01), () => {
+    const jitter = mx_noise_float(vec3(wp.x.mul(0.35), 7.0, wp.z.mul(0.35))).mul(0.6);
+    const ph0 = fract(weather.time.div(CYCLE).add(jitter));
+    const ph1 = fract(ph0.add(0.5));
+    const wgt = abs(ph0.sub(0.5)).mul(2);
+    const wavesAt = (ph, o) => {
+      const q = pw.sub(flow.mul(ph.mul(CYCLE))).add(o);
+      const a = mx_noise_vec3(vec3(q.x.mul(1.4), q.y.mul(1.4), 3.1)).xy;
+      const b = mx_noise_vec3(vec3(q.x.mul(3.1), q.y.mul(3.1), 9.7)).xy.mul(0.3);
+      const f = mx_noise_float(vec3(q.x.mul(2.2), q.y.mul(2.2), 5.3));
+      return vec3(a.add(b), f);
+    };
+    w.assign(mix(wavesAt(ph0, vec2(0)), wavesAt(ph1, vec2(3.7, 1.9)), wgt));
+  });
+  return w;
+  })();
   const speed = length(flow);
   const waveAmp = speed.mul(0.14).add(0.025);
   // foam: thin water over the bed's high spots and the shoreline, broken up by

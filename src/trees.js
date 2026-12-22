@@ -153,6 +153,12 @@ function buildVariant(spec, seed) {
   t.options.seed = seed;
   // Step 3: denser-looking crowns at the same card count (bigger cards hide the bare ribs)
   if (!spec.bush) t.options.leaves.size *= 1.3;
+  // oaks: bigger cards still, and leaves further down each limb (Designer #18:
+  // bare upper limbs in the look-up shot)
+  if (spec.preset.startsWith('Oak')) {
+    t.options.leaves.size *= 1.6 / 1.3;
+    t.options.leaves.start = Math.max(0, t.options.leaves.start - 0.15);
+  }
   t.generate();
   const bGeo = t.branchesMesh.geometry;
   const lGeo = t.leavesMesh.geometry;

@@ -40,3 +40,12 @@ Built against [GAP_REVIEW §3](#storyboard/GAP_REVIEW.md) and [RESEARCH_03 step 
 - Cluster leaf cards (several leaves per card).
 - Ivy.
 - Bark detail from Blender.
+
+## Review round 1 (Designer, QA)
+
+- **QA:** approved; draw calls, triangles and GPU memory unchanged. Far-ring brightness and edge shimmer noted as non-blocking.
+- **Designer blocker (shot 08):** understory impostors 5–8 m from the camera sat inside the dither dissolve and read as a near-black lattice.
+  - Fix: the near-fade band moved from 8–5 m to 10–7 m, and the understory is kept clear within 8 m of the hero oak and 10.5 m of the shot 08 camera.
+  - After: `step3/08_fix.jpg`.
+- **Designer tweak (bare upper limbs in the look-up):** oak leaf cards 1.3× → 1.6×, and leaves start 0.15 further down each limb.
+  - After: `step3/08up_fix.jpg`.

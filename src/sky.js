@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, positionWorldDirection, mix, smoothstep, mx_fractal_noise_float, uniform,
-  fog, positionView, positionWorld, exp, max, color,
+  fog, positionView, positionWorld, exp, max, color, sin, dot, cameraPosition,
 } from 'three/tsl';
 import { wind } from './wind.js';
 import { weather } from './weather.js';
@@ -28,6 +28,7 @@ export const atmosphere = {
   skyHorizon: uniform(SKY_HOR.clone()),
   // mean radiance the ground/grass sees from the (brighter) IBL dome, for fake back-light
   skyIrradiance: uniform(IBL_TOP.clone().lerp(IBL_HOR, 0.5)),
+  curtainPhase: uniform(0),   // integrated on the CPU: time x (wind + 0.4)
 };
 
 export function setupSky(scene) {
@@ -58,7 +59,24 @@ export function setupSky(scene) {
   const dist = positionView.z.negate();
   const hf = exp(positionWorld.y.sub(1.0).max(0).mul(atmosphere.heightFalloff).negate());
   // + extra density past 40 m so the far forest rows step back into the rain (D2 rim)
-  const optical = dist.mul(atmosphere.fogDensity).add(dist.sub(40).max(0).mul(0.003)).mul(hf);
+  // rain fog (Step 5 / D7): heavy rain thickens the air past ~20 m, in slow
+  // moving curtains (bands across the wind, drifting downwind) that hang in
+  // front of the far trees
+  // curtains are sampled on a sheet ~30 m out along each view ray, not at the
+  // surface: the tree wall spans 30-70 m of depth, and per-surface bands
+  // averaged out within every pixel column (Designer #20 measured <=1/255)
+  const toFrag = vec2(positionWorld.x.sub(cameraPosition.x), positionWorld.z.sub(cameraPosition.z));
+  const wxz = vec2(cameraPosition.x, cameraPosition.z).add(toFrag.add(vec2(1e-4, 0)).normalize().mul(30));
+  const wd = vec2(wind.direction.x, wind.direction.y);
+  const along = dot(wxz, wd), across = dot(wxz, vec2(wd.y.negate(), wd.x));
+  const tR = atmosphere.curtainPhase;
+  // ~15 m wavelength across the wind (2-3 bands span a frame), drifting
+  // downwind at ~1.3 m/s, warped by a slower cross-wind wave (Designer #20)
+  const bands = sin(along.mul(0.42).sub(tR.mul(0.55)).add(sin(across.mul(0.06).add(tR.mul(0.07))).mul(2.2)))
+    .mul(0.7).add(sin(along.mul(0.11).sub(tR.mul(0.21)).add(across.mul(0.02))).mul(0.3));
+  const curtain = bands.mul(0.95).add(1);
+  const rainFog = dist.sub(20).max(0).mul(0.015).mul(weather.rain).mul(curtain);
+  const optical = dist.mul(atmosphere.fogDensity).add(dist.sub(40).max(0).mul(0.003)).add(rainFog).mul(hf);
   const factor = float(1).sub(exp(optical.negate())).clamp(0, 0.97);
   scene.fogNode = fog(atmosphere.fogColor.mul(float(1).add(weather.flash.mul(2.5))), factor);
 

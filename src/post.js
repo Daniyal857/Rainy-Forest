@@ -79,7 +79,7 @@ export function createPipeline(renderer, scene, camera) {
       acc.addAssign(streak.mul(thin).mul(on).mul(0.6 / (layer + 1)));
     }
     const far = smoothstep(0.004, 0.05, linDepth);
-    return acc.mul(far).mul(weather.rain).mul(params.veil).mul(0.07);
+    return acc.mul(far).mul(weather.rain).mul(params.veil).mul(0.12);   // x1.7 (Step 5 / D7)
   });
 
   const graded = Fn(() => {

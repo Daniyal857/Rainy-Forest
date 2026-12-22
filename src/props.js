@@ -181,7 +181,7 @@ export async function createProps({ trees, bark }) {
   rockItems.forEach((items, v) => {
     if (!items.length) return;
     const mesh = instanced(geos[`rock_${v}`], rockMat, items);
-    mesh.layers.enable(1);
+    mesh.layers.enable(1); mesh.layers.enable(2);   // + ground-only rain capture
     group.add(mesh); collision.push(mesh);
   });
 
@@ -208,7 +208,7 @@ export async function createProps({ trees, bark }) {
   log.position.set(logX, heightAt(logX, logZ) + 0.12, logZ);
   log.rotation.y = 0.55;
   log.castShadow = log.receiveShadow = true;
-  log.layers.enable(1);
+  log.layers.enable(1); log.layers.enable(2);   // + ground-only rain capture
   group.add(log); collision.push(log);
   for (let k = -2; k <= 2; k++) avoid.push({ x: logX + Math.cos(0.55) * k * 1.2, z: logZ - Math.sin(0.55) * k * 1.2, r: 0.7 });
   mossStamps.push({ x: logX, z: logZ, r: 3.0, k: 0.9 });
@@ -219,7 +219,7 @@ export async function createProps({ trees, bark }) {
     st.scale.setScalar(s);
     st.rotation.y = rand() * 6.28;
     st.castShadow = st.receiveShadow = true;
-    st.layers.enable(1);
+    st.layers.enable(1); st.layers.enable(2);   // + ground-only rain capture
     group.add(st); collision.push(st);
     avoid.push({ x, z, r: 0.9 * s });
     mossStamps.push({ x, z, r: 1.6, k: 0.7 });

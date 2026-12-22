@@ -1,6 +1,6 @@
 # Step 4: Water (gaps D4, D5, D6)
 
-Built against [GAP_REVIEW §5–6](#storyboard/GAP_REVIEW.md) and [RESEARCH_01 §B.3–B.4](#research/RESEARCH_01_techniques.md).
+Built against [GAP_REVIEW §5–6](#storyboard/GAP_REVIEW.md) and [RESEARCH_01 §B.3–B.4](#research/RESEARCH_01.md).
 
 ## What changed
 

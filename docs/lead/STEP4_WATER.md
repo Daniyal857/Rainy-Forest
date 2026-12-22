@@ -75,3 +75,19 @@ WebGPU `q=high`, after, with SSR on and with `?ssr=0`:
 - The surface is shaded at bed height, so there is no parallax between the surface and the bed, and SSR traces from about 0.2 m low.
 - Half-resolution SSR still shows some blocks on the stream on WebGL `q=low`.
 - The stream level follows the bed, so it gently rises and falls along its length.
+
+## Review round 1 (Designer)
+
+**Blocker: dark squares on the water.** These were *not* the SSR resolve. Every rain splash and streak quad is a transparent quad, mostly empty, but all its fragments still wrote the normal/metalrough MRT attachments, which aren't blended. Each splash footprint therefore became a reflection-less dark square. This also affected the puddles from the start.
+- Fix: `alphaTest 0.01` on the rain and splash materials, so the empty part is discarded and only droplet pixels write.
+- SSR resolution and quality stay at 0.5 / 0.6: there's no need to pay for more.
+- After: `step4/05_r2_webgpu.jpg` (puddles cam, the rock now reflects) and `step4/03_r2_webgpu.jpg`.
+
+**Tweaks:**
+- Stream SSR weight 0.3 → 0.5.
+- Water roughness 0.03 + 0.08·rain, so a downpour roughens it.
+- Foam colour (0.5, 0.52, 0.53) on a thinner shore band (0.03 m).
+- Litter threshold −0.1.
+
+![puddles r2](step4/05_r2_webgpu.jpg)
+![03 r2](step4/03_r2_webgpu.jpg)

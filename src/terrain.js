@@ -208,7 +208,7 @@ export function createTerrain({ mossStamps = [] } = {}) {
   // silt (smooth, grey-brown) and leaf drifts (forest-floor texture) in the bed
   const bedN = mx_noise_float(vec3(wp.x.mul(0.32), 1.7, wp.z.mul(0.32))).mul(0.5).add(0.5);
   const silt = smoothstep(0.55, 0.7, bedN).mul(kS);
-  const litter = smoothstep(0.3, 0.6, S.data.r.add(bedN.mul(0.5)).sub(0.25)).oneMinus().mul(kS).mul(0.4);
+  const litter = smoothstep(0.3, 0.6, S.data.r.add(bedN.mul(0.5)).sub(0.35)).oneMinus().mul(kS).mul(0.4);
   const sAlb = mix(mix(S.albedo, vec3(0.055, 0.05, 0.042), silt), F.albedo.mul(0.8), litter);
   let albedo = sAlb.mul(kS).add(M.albedo.mul(kM)).add(gAlb.mul(kG)).add(F.albedo.mul(kF));
   albedo = albedo.mul(mix(float(0.82), float(1.12), variation));
@@ -272,15 +272,15 @@ export function createTerrain({ mossStamps = [] } = {}) {
   const waveAmp = speed.mul(0.14).add(0.025);
   // foam: thin water over the bed's high spots and the shoreline, broken up by
   // the same advected noise so it drifts with the current
-  const wShore = smoothstep(0.0, 0.045, wDepth).oneMinus();
+  const wShore = smoothstep(0.0, 0.03, wDepth).oneMinus();
   const foam = smoothstep(0.5, 0.9, wShore.mul(wv.z.mul(0.8).add(0.7))).mul(wMask).mul(0.8);
   // Beer-Lambert tannin: blue absorbed most; in-scatter toward dark tea
   const wd = wDepth.max(0);
   const tans = exp(vec3(0.9, 2.0, 4.0).mul(wd.mul(-2)));
   const deepCol = vec3(0.02, 0.012, 0.005);
   const waterCol = mix(deepCol, mix(bedSat, vec3(dot(bedSat, vec3(0.33))), 0.4).mul(0.32), tans);
-  const wCol = mix(waterCol, vec3(0.2, 0.2, 0.19), foam);
-  const wRough = mix(float(0.03), float(0.5), foam);
+  const wCol = mix(waterCol, vec3(0.5, 0.52, 0.53), foam);
+  const wRough = mix(weather.rain.mul(0.08).add(0.03), float(0.5), foam);   // rain-roughened (ART_TARGETS §2)
   rough = mix(rough, wRough, wMask);
 
   // normals: texture detail flattened by water film (and under standing water)
@@ -309,7 +309,7 @@ export function createTerrain({ mossStamps = [] } = {}) {
   // the scene MRT already writes normalView (= normalNode) for SSR
   mat.mrtNode = mrt({
     output,
-    metalrough: vec2(mix(puddle.mul(0.9).add(wet.film.mul(shore).mul(0.25)), foam.oneMinus().mul(0.3), wMask), rough),
+    metalrough: vec2(mix(puddle.mul(0.9).add(wet.film.mul(shore).mul(0.25)), foam.oneMinus().mul(0.5), wMask), rough),
   });
 
   const dbg = new URLSearchParams(location.search).get('dbg');

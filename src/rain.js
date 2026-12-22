@@ -136,6 +136,12 @@ export class Rain {
     });
     splashMat.colorNode = vec3(0.6, 0.65, 0.72).mul(float(1).add(weather.flash.mul(4)));
     splashMat.opacityNode = splashShape().mul(0.55).mul(smoothstep(this.radius * 0.7, 4, sDist));
+    // The quads are mostly empty, but every fragment they emit overwrites the
+    // normal/metalrough attachments (MRT targets aren't blended), which turned
+    // each splash footprint into a dark, reflection-less square on the water
+    // (Designer #19). Discard the empty part so only droplet pixels write.
+    rainMat.alphaTest = 0.01;
+    splashMat.alphaTest = 0.01;
     this.splashes = new THREE.Mesh(splashGeo, splashMat);
     this.splashes.frustumCulled = false;
     this.splashes.renderOrder = 11;

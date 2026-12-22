@@ -48,9 +48,9 @@ export class Rain {
     const groundTex = texture(this.groundRT.texture);
     const floorAt = (xz) => colTex.sample(xz.div(WORLD).add(0.5)).x;
     const groundAt = (xz) => groundTex.sample(xz.div(WORLD).add(0.5)).x;
-    // ~25% of the drops ignore the crowns: under a tree they read as drips
+    // ~40% of the drops ignore the crowns: under a tree they read as drips
     // and give bright streaks in front of the dark trunks (shot 08)
-    const DRIP = 0.25;
+    const DRIP = 0.4;
     const R = this.radius;
 
     const spawnXZ = (seed) => vec2(hash(seed).sub(0.5), hash(seed.add(7)).sub(0.5)).mul(R * 2).add(this.center.xz);
@@ -111,8 +111,8 @@ export class Rain {
     // the sky (Garg & Nayar 2006), so light the streak with the sky's radiance
     // (the brighter IBL dome) instead of a flat grey. Additive, it reads bright
     // on trunks and dark crowns and nearly vanishes against the sky itself.
-    rainMat.colorNode = atmosphere.skyIrradiance.mul(1.15).mul(float(1).add(weather.flash.mul(4)));
-    rainMat.opacityNode = shape.mul(near).mul(0.42);
+    rainMat.colorNode = atmosphere.skyIrradiance.mul(1.4).mul(float(1).add(weather.flash.mul(4)));
+    rainMat.opacityNode = shape.mul(near).mul(0.55);
     this.streaks = new THREE.Mesh(streakGeo, rainMat);
     this.streaks.frustumCulled = false;
     this.streaks.renderOrder = 10;

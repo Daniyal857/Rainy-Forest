@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, positionWorldDirection, mix, smoothstep, mx_fractal_noise_float, uniform,
-  fog, positionView, positionWorld, exp, max, color, sin, dot,
+  fog, positionView, positionWorld, exp, max, color, sin, dot, cameraPosition,
 } from 'three/tsl';
 import { wind } from './wind.js';
 import { weather } from './weather.js';
@@ -61,14 +61,20 @@ export function setupSky(scene) {
   // rain fog (Step 5 / D7): heavy rain thickens the air past ~20 m, in slow
   // moving curtains (bands across the wind, drifting downwind) that hang in
   // front of the far trees
-  const wxz = vec2(positionWorld.x, positionWorld.z);
+  // curtains are sampled on a sheet ~30 m out along each view ray, not at the
+  // surface: the tree wall spans 30-70 m of depth, and per-surface bands
+  // averaged out within every pixel column (Designer #20 measured <=1/255)
+  const toFrag = vec2(positionWorld.x.sub(cameraPosition.x), positionWorld.z.sub(cameraPosition.z));
+  const wxz = vec2(cameraPosition.x, cameraPosition.z).add(toFrag.normalize().mul(30));
   const wd = vec2(wind.direction.x, wind.direction.y);
   const along = dot(wxz, wd), across = dot(wxz, vec2(wd.y.negate(), wd.x));
   const tR = weather.time.mul(wind.strength.add(0.4));
-  const bands = sin(along.mul(0.09).sub(tR.mul(0.55)).add(sin(across.mul(0.045).add(tR.mul(0.07))).mul(2.2)))
-    .mul(0.5).add(sin(along.mul(0.031).sub(tR.mul(0.21)).add(across.mul(0.013))).mul(0.5));
-  const curtain = bands.mul(0.45).add(1);
-  const rainFog = dist.sub(20).max(0).mul(0.006).mul(weather.rain).mul(curtain);
+  // ~15 m wavelength across the wind (2-3 bands span a frame), drifting
+  // downwind at ~1.3 m/s, warped by a slower cross-wind wave (Designer #20)
+  const bands = sin(along.mul(0.42).sub(tR.mul(0.55)).add(sin(across.mul(0.06).add(tR.mul(0.07))).mul(2.2)))
+    .mul(0.7).add(sin(along.mul(0.11).sub(tR.mul(0.21)).add(across.mul(0.02))).mul(0.3));
+  const curtain = bands.mul(0.95).add(1);
+  const rainFog = dist.sub(20).max(0).mul(0.015).mul(weather.rain).mul(curtain);
   const optical = dist.mul(atmosphere.fogDensity).add(dist.sub(40).max(0).mul(0.003)).add(rainFog).mul(hf);
   const factor = float(1).sub(exp(optical.negate())).clamp(0, 0.97);
   scene.fogNode = fog(atmosphere.fogColor.mul(float(1).add(weather.flash.mul(2.5))), factor);

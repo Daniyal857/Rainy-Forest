@@ -37,3 +37,17 @@ Built against [GAP_REVIEW §7](#storyboard/GAP_REVIEW.md) and [RESEARCH_03 G4/G2
 ![after](step5/02_after.jpg)
 
 Note: the 02 "after" frame was taken before the drips were added. The curtains and fog are the change there.
+
+## Review round 1 (Designer)
+
+**Shot 08 (streaks over the trunk too sparse):** drips 25% → 40%, streak opacity 0.42 → 0.55, sky ×1.15 → ×1.4.
+
+**Shot 02 (curtains didn't read, ≤ 1/255 change):**
+- **Root cause:** the bands were evaluated at each surface point. The tree wall spans 30–70 m of depth, so every pixel column averaged over several bands. The bands are now sampled on a sheet 30 m out along each view ray, which keeps them coherent per column.
+- **Bands:** ~15 m wavelength, drifting downwind at ~1.3 m/s, modulation ±95%.
+- **Fog and veils:** rain fog 0.006 → 0.015/m, veils 0.12.
+- **Measured column-mean change in the far-wall band, t = 30 vs 36:** up to 8.6/255, against the Designer's target of ≥ 8.
+
+![08 r2](step5/08_r2.jpg)
+![02 t30](step5/02_r2_t30.jpg)
+![02 t36](step5/02_r2_t36.jpg)

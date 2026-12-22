@@ -6,6 +6,7 @@ import {
 } from 'three/tsl';
 import { wind } from './wind.js';
 import { weather } from './weather.js';
+import { atmosphere } from './sky.js';
 import { WORLD } from './terrain.js';
 
 export class Rain {
@@ -30,6 +31,11 @@ export class Rain {
     this.collisionRT = new THREE.RenderTarget(1024, 1024, { type: THREE.HalfFloatType, depthBuffer: true });
     this.collisionRT.texture.minFilter = this.collisionRT.texture.magFilter = THREE.NearestFilter;
     this.collisionRT.texture.generateMipmaps = false;
+    // ground-only capture (layer 2: terrain, rocks, log, stumps, no crowns) so a
+    // share of the drops can fall through the canopy as drips (Step 5 / D7)
+    this.groundRT = new THREE.RenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: true });
+    this.groundRT.texture.minFilter = this.groundRT.texture.magFilter = THREE.NearestFilter;
+    this.groundRT.texture.generateMipmaps = false;
     this.collisionMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
     this.collisionMat.colorNode = vec4(positionWorld.y, 0, 0, 1);
 
@@ -39,7 +45,12 @@ export class Rain {
 
     const colTex = texture(this.collisionRT.texture);
     // same mapping as three's compute-rain example (camera above, looking straight down)
+    const groundTex = texture(this.groundRT.texture);
     const floorAt = (xz) => colTex.sample(xz.div(WORLD).add(0.5)).x;
+    const groundAt = (xz) => groundTex.sample(xz.div(WORLD).add(0.5)).x;
+    // ~25% of the drops ignore the crowns: under a tree they read as drips
+    // and give bright streaks in front of the dark trunks (shot 08)
+    const DRIP = 0.25;
     const R = this.radius;
 
     const spawnXZ = (seed) => vec2(hash(seed).sub(0.5), hash(seed.add(7)).sub(0.5)).mul(R * 2).add(this.center.xz);
@@ -60,7 +71,8 @@ export class Rain {
       const windV = vec3(wind.direction.x, 0, wind.direction.y).mul(wind.strength.mul(3.2));
       const vel = vec3(windV.x, this.fallSpeed.mul(p.w).negate(), windV.z);
       p.xyz = p.xyz.add(vel.mul(this.dt));
-      const floorY = floorAt(p.xz);
+      const drip = hash(instanceIndex.add(4242)).lessThan(DRIP);
+      const floorY = drip.select(groundAt(p.xz), floorAt(p.xz));
       const off = p.xz.sub(this.center.xz);
       const outside = off.x.abs().greaterThan(R).or(off.y.abs().greaterThan(R));
       If(p.y.lessThan(floorY).or(outside), () => {
@@ -95,8 +107,12 @@ export class Rain {
     const across = uv().x.sub(0.5).abs().mul(2);
     const shape = smoothstep(0, 0.35, along).mul(smoothstep(1, 0.6, along)).mul(across.oneMinus().pow(1.5));
     const near = smoothstep(0.3, 1.5, dist).mul(smoothstep(this.radius, this.radius * 0.6, dist));
-    rainMat.colorNode = vec3(0.55, 0.6, 0.68).mul(float(1).add(weather.flash.mul(4)));
-    rainMat.opacityNode = shape.mul(near).mul(0.32);
+    // Step 5 / D7: a falling drop is a tiny wide-angle lens that shows mostly
+    // the sky (Garg & Nayar 2006), so light the streak with the sky's radiance
+    // (the brighter IBL dome) instead of a flat grey. Additive, it reads bright
+    // on trunks and dark crowns and nearly vanishes against the sky itself.
+    rainMat.colorNode = atmosphere.skyIrradiance.mul(1.15).mul(float(1).add(weather.flash.mul(4)));
+    rainMat.opacityNode = shape.mul(near).mul(0.42);
     this.streaks = new THREE.Mesh(streakGeo, rainMat);
     this.streaks.frustumCulled = false;
     this.streaks.renderOrder = 10;
@@ -161,6 +177,13 @@ export class Rain {
     r.setClearColor(0x000000, 1);
     r.clear();
     r.render(this.scene, this.collisionCam);
+    this.collisionCam.layers.disableAll();
+    this.collisionCam.layers.enable(2);
+    r.setRenderTarget(this.groundRT);
+    r.clear();
+    r.render(this.scene, this.collisionCam);
+    this.collisionCam.layers.disableAll();
+    this.collisionCam.layers.enable(1);
     r.setRenderTarget(prevRT);
     this.scene.overrideMaterial = null;
     this.scene.background = prevBg; this.scene.backgroundNode = prevBgN; this.scene.fogNode = prevFog;

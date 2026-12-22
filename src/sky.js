@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, float, vec2, vec3, vec4, positionWorldDirection, mix, smoothstep, mx_fractal_noise_float, uniform,
-  fog, positionView, positionWorld, exp, max, color,
+  fog, positionView, positionWorld, exp, max, color, sin, dot,
 } from 'three/tsl';
 import { wind } from './wind.js';
 import { weather } from './weather.js';
@@ -58,7 +58,18 @@ export function setupSky(scene) {
   const dist = positionView.z.negate();
   const hf = exp(positionWorld.y.sub(1.0).max(0).mul(atmosphere.heightFalloff).negate());
   // + extra density past 40 m so the far forest rows step back into the rain (D2 rim)
-  const optical = dist.mul(atmosphere.fogDensity).add(dist.sub(40).max(0).mul(0.003)).mul(hf);
+  // rain fog (Step 5 / D7): heavy rain thickens the air past ~20 m, in slow
+  // moving curtains (bands across the wind, drifting downwind) that hang in
+  // front of the far trees
+  const wxz = vec2(positionWorld.x, positionWorld.z);
+  const wd = vec2(wind.direction.x, wind.direction.y);
+  const along = dot(wxz, wd), across = dot(wxz, vec2(wd.y.negate(), wd.x));
+  const tR = weather.time.mul(wind.strength.add(0.4));
+  const bands = sin(along.mul(0.09).sub(tR.mul(0.55)).add(sin(across.mul(0.045).add(tR.mul(0.07))).mul(2.2)))
+    .mul(0.5).add(sin(along.mul(0.031).sub(tR.mul(0.21)).add(across.mul(0.013))).mul(0.5));
+  const curtain = bands.mul(0.45).add(1);
+  const rainFog = dist.sub(20).max(0).mul(0.006).mul(weather.rain).mul(curtain);
+  const optical = dist.mul(atmosphere.fogDensity).add(dist.sub(40).max(0).mul(0.003)).add(rainFog).mul(hf);
   const factor = float(1).sub(exp(optical.negate())).clamp(0, 0.97);
   scene.fogNode = fog(atmosphere.fogColor.mul(float(1).add(weather.flash.mul(2.5))), factor);
 

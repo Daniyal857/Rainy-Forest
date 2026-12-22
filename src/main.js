@@ -77,7 +77,7 @@ async function init() {
 
   const treeStamps = placed.filter((t) => !t.bush).map((t) => ({ x: t.x, z: t.z, r: 1.6, k: 0.55 }));
   const terrain = createTerrain({ mossStamps: [...props.mossStamps, ...treeStamps] });
-  terrain.layers.enable(1);
+  terrain.layers.enable(1); terrain.layers.enable(2);   // + ground-only rain capture
   scene.add(terrain);
   await progress('planting grass…');
 

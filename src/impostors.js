@@ -149,13 +149,13 @@ function impostorMaterial(atlas, rows) {
   const isTop = view.greaterThan(2.5);
   const fade = isTop.select(smoothstep(0.35, 0.6, elev), smoothstep(0.8, 0.55, elev));
   m.colorNode = s.rgb.mul(rim).mul(mix(vec3(0.85, 0.92, 0.85), vec3(1.08, 1.04, 0.95), h));
-  // near fade (Designer #17): impostors dissolve out between 8 and 5 m from the camera,
+  // near fade (Designer #17, moved out in #18): impostors dissolve out between 10 and 7 m from the camera,
   // screen-space dithered, so one can never fill the frame as a flat blob. The same
   // dither softens the alpha-test stair-steps at mid distance.
   const dither = hash(screenCoordinate.x.add(screenCoordinate.y.mul(4099)));
   const camDist = cameraPosition.sub(positionWorld).length();
-  const near = step(dither, smoothstep(5, 8, camDist));
-  m.opacityNode = s.a.add(dither.sub(0.5).mul(0.08)).mul(fade).mul(near);
+  const near = step(dither, smoothstep(7, 10, camDist));
+  m.opacityNode = s.a.mul(fade).mul(near);   // edge dither removed: it speckled against the sky (Designer)
   m.alphaTest = 0.5;
   m.roughness = 0.85;
   m.aoNode = isTop.select(float(0.8), mix(float(0.35), float(1), smoothstep(0.0, 0.6, cuv.y)));   // dark base and inner crown
@@ -183,6 +183,11 @@ export function createFarForest({ atlas, variants, placed, avoid = [] }) {
   const smalls = variants.map((v, i) => ({ v, i })).filter((x) => x.v.spec.bush || x.v.spec.preset === 'Oak Medium');   // no autumn aspens in the understory
   // r = half the minimum centre distance (two items need r1 + r2 between centres)
   const taken = placed.map((p) => ({ x: p.x, z: p.z, r: p.bush ? 1.0 : 2.0 }));
+  // keep the understory out of the hero oak / shot 08 framing (Designer #18):
+  // impostors inside ~10 m of those cameras sit in the near-fade band and read
+  // as a dark lattice
+  const KEEP_CLEAR = [{ x: -9.5, z: -6, r: 8 }, { x: -6.2, z: -2.6, r: 10.5 }];
+  taken.push(...KEEP_CLEAR);
   const free = (x, z, r) => {
     if (Math.abs(x) > WORLD / 2 - 2 || Math.abs(z) > WORLD / 2 - 2) return false;
     for (const t of taken) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (t.r + r) ** 2) return false;
